@@ -62,6 +62,7 @@
   body.pmode.subrows table.g tr.subrow{display:table-row}
   body.pmode.subrows table.g tr.subrow td{height:20px}   /* 下段は上段と同じ高さ */
   table.g td.nm2{vertical-align:middle}   /* 下段ありのとき：種別・番号・氏名・夜勤の有無は上下2段を結合して中央に */
+  table.g tr.pmain td{border-bottom:2px solid #8a919e}   /* 職員と職員の間の線を太く */
   table.g td.hr{min-width:46px}
   table.g th.ag{line-height:1.05;padding:2px 0}
   table.g tr.foot td{text-align:left;padding:4px 8px;font-size:12px;background:#fff;color:var(--sub)}
@@ -158,6 +159,14 @@
   body.pmode .gridwrap{overflow:visible;max-height:none;border:none}
   body.pmode table.g{font-size:11px}
   body.pmode table.g th,body.pmode table.g td{height:20px}
+  /* 印刷：罫線を濃く・太く（職員と職員の間は2px、下段ありのときは下段の下に） */
+  body.pmode table.g{border-top:1px solid #8a919e;border-left:1px solid #8a919e}
+  body.pmode table.g th,body.pmode table.g td{border-right:1px solid #8a919e;border-bottom:1px solid #8a919e}
+  body.pmode table.g .c2{border-right:2px solid #4b5260}
+  body.pmode table.g thead tr:last-child th,body.pmode table.g thead th[rowspan]{border-bottom:2px solid #4b5260}
+  body.pmode table.g tr.pmain td{border-bottom:2px solid #4b5260}
+  body.pmode.subrows table.g tr.pmain td:not(.nm2){border-bottom:1px solid #8a919e}
+  body.pmode.subrows table.g tr.subrow td{border-bottom:2px solid #4b5260}
   body.pmode table.g td.cell{min-width:22px;width:22px}
   body.pmode table.g td.pv,body.pmode table.g th.pvh,body.pmode table.g td.pvb{display:none}
   body.pmode table.g td.lk::after{display:none}
@@ -1127,7 +1136,7 @@ function renderGrid() {
     for (const p of mem) {
       // 下段ありのとき：種別・番号・氏名・夜勤の有無は上下2段を結合する
       const nm = subOn ? ' nm2' : '', rs = subOn ? ' rowspan="2"' : '';
-      h += `<tr><td class="c0${nm}"${rs}><b class="jm">${jobMark(p.job)}</b></td><td class="cn${nm}"${rs}>${++no}</td><td class="c1${nm}"${rs} title="${esc(p.name + (p.memo ? '　' + p.memo : ''))}">${esc(p.name)}</td>${ntCell(p, nm, rs)}`;
+      h += `<tr class="pmain"><td class="c0${nm}"${rs}><b class="jm">${jobMark(p.job)}</b></td><td class="cn${nm}"${rs}>${++no}</td><td class="c1${nm}"${rs} title="${esc(p.name + (p.memo ? '　' + p.memo : ''))}">${esc(p.name)}</td>${ntCell(p, nm, rs)}`;
       const pv = ctx.prev[p.id], ro = ctx.prevFromMonth[p.id];
       for (let i = 0; i < 3; i++) { const s = shiftOf(pv[i]); h += `<td class="pv ${ro ? 'ro' : ''}" data-p="${p.id}" data-pv="${i}" style="background:${s ? s.color : '#fff'};color:${shiftFg(pv[i])}" title="${ro ? '前月の勤務表から自動' : '前月末の勤務（手入力）'}">${esc(pv[i])}</td>`; }
       const wp = mon.wish[p.id] || {};
@@ -2037,13 +2046,14 @@ function exportXlsx(mode) {
   const fm = {}, fl = {}, xm = {};
   const fontId = (bold, size, color) => { const k = [bold, size, color].join('|'); if (fm[k] == null) { fm[k] = fonts.length; fonts.push(`<font>${bold ? '<b/>' : ''}<sz val="${size}"/>${color ? `<color rgb="FF${color}"/>` : ''}<name val="Yu Gothic"/><family val="3"/><charset val="128"/></font>`); } return fm[k]; };
   const fillId = hex => { if (!hex || /^#?fff(fff)?$/i.test(hex)) return 0; const h = hex.replace('#', '').toUpperCase(); if (fl[h] == null) { fl[h] = fills.length; fills.push(`<fill><patternFill patternType="solid"><fgColor rgb="FF${h}"/><bgColor indexed="64"/></patternFill></fill>`); } return fl[h]; };
-  const sty = ({ bold = false, size = 10, color = '', fill = '', border = true, left = false, wish = false, vert = false } = {}) => {
-    const f = fontId(bold, size, color), fi = fillId(fill), b = wish ? 2 : (border ? 1 : 0), k = [f, fi, b, left, vert].join('|');
+  // sep：職員と職員の間（下の線を太く）
+  const sty = ({ bold = false, size = 10, color = '', fill = '', border = true, left = false, wish = false, vert = false, sep = false } = {}) => {
+    const f = fontId(bold, size, color), fi = fillId(fill), b = wish ? 2 : (border ? (sep ? 3 : 1) : 0), k = [f, fi, b, left, vert].join('|');
     if (xm[k] == null) { xm[k] = xfs.length; xfs.push(`<xf numFmtId="0" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${vert ? '<alignment horizontal="center" vertical="top" textRotation="255" wrapText="1"/>' : `<alignment horizontal="${left ? 'left' : 'center'}" vertical="center"/>`}</xf>`); }
     return xm[k];
   };
   const cell = (v, s) => ({ v, s });
-  const xNt = p => { const t = ntOf(p); return cell(t, sty({ size: 9, bold: ntRed(t), color: ntRed(t) ? 'D02020' : '' })); };
+  const xNt = (p, sep = false) => { const t = ntOf(p); return cell(t, sty({ size: 9, bold: ntRed(t), color: ntRed(t) ? 'D02020' : '', sep })); };
   const dayStyle = day => { const k = dayKind(day); return k === 'sun' ? { fill: '#FFECEC', color: 'D02020' } : (k === 'sat' ? { fill: '#E8F0FF', color: '1F5FD0' } : { fill: '#F0F2F6' }); };
   const lastV = mon.versions[mon.versions.length - 1];
   const verText = make ? statusText(mon) : (lastV ? `（第${lastV.v}版）` : '');
@@ -2066,22 +2076,23 @@ function exportXlsx(mode) {
   const merges = headMerges.slice();
   for (const g of viewGroups()) for (const p of gMembers(ctx, g)) {
     const job = p.job;
-    if (state.settings.subRow !== false) { const rn = rows.length + 1; for (const col of 'ABCD') merges.push(`${col}${rn}:${col}${rn + 1}`); }
-    const r = [cell(jobMark(job), sty({ bold: true })), cell(++no, sty({})), cell(p.name, sty({ left: true })), xNt(p)], wp = mon.wish[p.id] || {};
+    const sub = state.settings.subRow !== false, sp = !sub;   // 職員と職員の間の太線：下段ありなら下段の下、なしなら上段の下
+    if (sub) { const rn = rows.length + 1; for (const col of 'ABCD') merges.push(`${col}${rn}:${col}${rn + 1}`); }
+    const r = [cell(jobMark(job), sty({ bold: true, sep: sp })), cell(++no, sty({ sep: sp })), cell(p.name, sty({ left: true, sep: sp })), xNt(p, sp)], wp = mon.wish[p.id] || {};
     for (let d = 0; d < N; d++) {
       const c = mon.cells[p.id][d], s = shiftOf(c), w = make && wp[d];
-      r.push(cell(c, sty({ bold: true, fill: cellBg(c, colBg(ctx.days[d])), wish: !!w, color: w && c !== w.code ? 'D93636' : (shiftFg(c) || '').replace('#', '').toUpperCase() })));
+      r.push(cell(c, sty({ bold: true, fill: cellBg(c, colBg(ctx.days[d])), wish: !!w, sep: sp, color: w && c !== w.code ? 'D93636' : (shiftFg(c) || '').replace('#', '').toUpperCase() })));
     }
     const st = ev.stats[p.id], rest = isNightOnly(p) || st.empty ? 0 : st.target - st.off;
-    r.push(cell(rest ? rest : '', sty({})));
-    r.push(cell(st.hours ? st.hours.toFixed(1) : '', sty({})));
-    for (const a of aggs) r.push(cell(st.empty === N ? '' : fmtAgg(a, st.agg[a]), sty({})));
-    if (make) r.push(cell(p.night ? st.nights + '/' + st.nightMax : '-', sty({ size: 9 })));
+    r.push(cell(rest ? rest : '', sty({ sep: sp })));
+    r.push(cell(st.hours ? st.hours.toFixed(1) : '', sty({ sep: sp })));
+    for (const a of aggs) r.push(cell(st.empty === N ? '' : fmtAgg(a, st.agg[a]), sty({ sep: sp })));
+    if (make) r.push(cell(p.night ? st.nights + '/' + st.nightMax : '-', sty({ size: 9, sep: sp })));
     rows.push(r);
-    if (state.settings.subRow !== false) {       // 記入用の下段
-      const sr = [cell('', sty({})), cell('', sty({})), cell('', sty({ left: true })), cell('', sty({}))];
-      for (let d = 0; d < N; d++) sr.push(cell('', sty({ fill: colBg(ctx.days[d]) })));
-      for (let i = 0; i < extra.length; i++) sr.push(cell('', sty({})));
+    if (sub) {       // 記入用の下段
+      const sr = [cell('', sty({ sep: true })), cell('', sty({ sep: true })), cell('', sty({ left: true, sep: true })), cell('', sty({ sep: true }))];
+      for (let d = 0; d < N; d++) sr.push(cell('', sty({ fill: colBg(ctx.days[d]), sep: true })));
+      for (let i = 0; i < extra.length; i++) sr.push(cell('', sty({ sep: true })));
       rows.push(sr);   // 下段は上段と同じ高さ（標準の行の高さ）
     }
   }
@@ -2132,7 +2143,7 @@ function exportXlsx(mode) {
     sheets.push({ name: '希望休', xml: sheetXml(wr, 4 + N, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/><col min="${5 + N}" max="${5 + N}" width="5" customWidth="1"/>`, headMerges) });
   }
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB0B4BC"/></left><right style="thin"><color rgb="FFB0B4BC"/></right><top style="thin"><color rgb="FFB0B4BC"/></top><bottom style="thin"><color rgb="FFB0B4BC"/></bottom><diagonal/></border><border><left style="medium"><color rgb="FF1F5FD0"/></left><right style="medium"><color rgb="FF1F5FD0"/></right><top style="medium"><color rgb="FF1F5FD0"/></top><bottom style="medium"><color rgb="FF1F5FD0"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF8A919E"/></left><right style="thin"><color rgb="FF8A919E"/></right><top style="thin"><color rgb="FF8A919E"/></top><bottom style="thin"><color rgb="FF8A919E"/></bottom><diagonal/></border><border><left style="medium"><color rgb="FF1F5FD0"/></left><right style="medium"><color rgb="FF1F5FD0"/></right><top style="medium"><color rgb="FF1F5FD0"/></top><bottom style="medium"><color rgb="FF1F5FD0"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FF8A919E"/></left><right style="thin"><color rgb="FF8A919E"/></right><top style="thin"><color rgb="FF8A919E"/></top><bottom style="medium"><color rgb="FF4B5260"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const ct = sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
   const wbSheets = sheets.map((sh, i) => `<sheet name="${xe(sh.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('');
   const names = sheets.map((sh, i) => `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${xe(sh.name)}'!$A:$D,'${xe(sh.name)}'!$2:$3</definedName>`).join('');
