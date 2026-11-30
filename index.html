@@ -60,7 +60,7 @@
   table.g td.cell.lg{font-size:11px;padding:0 2px}
   table.g tr.subrow{display:none}
   body.pmode.subrows table.g tr.subrow{display:table-row}
-  body.pmode.subrows table.g tr.subrow td{height:14px}
+  body.pmode.subrows table.g tr.subrow td{height:20px}   /* 下段は上段と同じ高さ */
   table.g td.nm2{vertical-align:middle}   /* 下段ありのとき：種別・番号・氏名・夜勤の有無は上下2段を結合して中央に */
   table.g td.hr{min-width:46px}
   table.g th.ag{line-height:1.05;padding:2px 0}
@@ -2082,7 +2082,7 @@ function exportXlsx(mode) {
       const sr = [cell('', sty({})), cell('', sty({})), cell('', sty({ left: true })), cell('', sty({}))];
       for (let d = 0; d < N; d++) sr.push(cell('', sty({ fill: colBg(ctx.days[d]) })));
       for (let i = 0; i < extra.length; i++) sr.push(cell('', sty({})));
-      sr.ht = 11; rows.push(sr);
+      rows.push(sr);   // 下段は上段と同じ高さ（標準の行の高さ）
     }
   }
   rows.push([]);
