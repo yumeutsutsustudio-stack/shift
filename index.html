@@ -256,7 +256,7 @@
       <span class="muted">入力する記号を選んで、表をクリック／ドラッグ：</span>
       <div class="pal" id="pal"></div>
     </div>
-    <div class="muted" style="margin-top:6px">手で入れたセルは「固定」（右上にオレンジの印）になり、自動作成しても変わりません。日付をクリックすると休日配置／平日配置を切り替えられます。
+    <div class="muted" style="margin-top:6px">手で入れたセルは「固定」（右上にオレンジの印）になり、自動作成しても変わりません。日付をクリックすると休日配置／平日配置を切り替えられます。土曜日の日付を右クリックすると、その日だけ色を赤／青に切り替えられます（年末年始など）。
       <b>キーボード</b>：矢印で移動（Shift+矢印で範囲選択）、数字キー1〜9で記号を入力、Deleteで消去、Ctrl+C／Ctrl+V でコピー・貼り付け（Excelからも可）、Ctrl+Z で元に戻す。</div>
   </div>
   <div class="card noprint statusbar makeonly">
@@ -376,7 +376,7 @@
       <tr><th>土曜日の色</th><td>
         <label><input type="radio" name="sSatColor" value="blue"> <span style="color:#1f5fd0;font-weight:bold">青</span></label>
         <label style="margin-left:12px"><input type="radio" name="sSatColor" value="red"> <span style="color:#d02020;font-weight:bold">赤</span></label>
-        <span class="muted">勤務表・希望休・印刷・Excelの日付の色です（祝日の土曜日は赤）</span></td></tr>
+        <span class="muted">勤務表・希望休・印刷・Excelの日付の色です（祝日の土曜日は赤。勤務表の土曜日の日付を右クリックすると、その日だけ赤／青を切り替えられます）</span></td></tr>
       <tr><th>印刷・Excelの下段</th><td><label><input type="checkbox" id="sSubRow"> 各職員の下に記入用の空き行を入れる（院内様式の2段組み）</label></td></tr>
       <tr><th>土曜日の配置</th><td><label><input type="checkbox" id="sSat"> 土曜日も休日（日祝）の必要人数にする</label></td></tr>
       <tr><th>印刷の用紙</th><td><select id="sPaper" class="paperSel"></select>
@@ -602,14 +602,16 @@ function jpHolidays(y) {
   return set;
 }
 
-function buildDays(y, m, satHoliday, overrides) {
+function buildDays(y, m, satHoliday, overrides, reds) {
   const hs = jpHolidays(y), n = new Date(y, m, 0).getDate(), days = [];
   for (let d = 1; d <= n; d++) {
     const w = new Date(y, m - 1, d).getDay();
     const ph = hs.has(m + '-' + d);
     let hol = w === 0 || ph || (satHoliday && w === 6);
+    const holOv = !!(overrides && overrides[d] === true);   // 個別に休日配置にした日
     if (overrides && overrides[d] !== undefined) hol = overrides[d];
-    days.push({ d, w, ph, hol, weekend: w === 0 || w === 6 || ph });
+    const red = reds && reds[d] !== undefined ? !!reds[d] : undefined;   // 土曜日の色の個別指定（true＝赤 / false＝青）
+    days.push({ d, w, ph, hol, holOv, red, weekend: w === 0 || w === 6 || ph });
   }
   return days;
 }
@@ -643,7 +645,7 @@ function prevYm(ym) { let [y, m] = ym.split('-').map(Number); m--; if (m === 0) 
 function buildCtx(state, ym, opts) {
   const [y, m] = ym.split('-').map(Number);
   const st = state.settings, mon = state.months[ym];
-  const days = buildDays(y, m, st.satHoliday, mon.hol);
+  const days = buildDays(y, m, st.satHoliday, mon.hol, mon.red);
   const N = days.length;
   const S = {};
   st.shifts.forEach(s => { S[s.code] = Object.assign({}, s, { forbidList: String(s.forbid || '').split(/[,、\s]+/).filter(Boolean) }); });
@@ -1122,7 +1124,7 @@ function renderGrid() {
   for (let i = 0; i < 3; i++) h += `<th class="pvh" title="前月末">${pd - 2 + i}</th>`;
   for (const day of ctx.days) {
     const cls = dayKind(day);
-    h += `<th class="dh ${cls}" data-d="${day.d}" title="クリックで休日配置/平日配置を切替${day.ph ? '（祝日）' : ''}">${day.d}</th>`;
+    h += `<th class="dh ${cls}" data-d="${day.d}" title="クリックで休日配置/平日配置を切替${day.ph ? '（祝日）' : ''}${day.w === 6 && !day.ph ? '\n右クリックで日付の色を赤/青に切替' : ''}">${day.d}</th>`;
   }
   const aggs = aggCols(), sumN = 2 + aggs.length + 1;
   h += '<th class="smh" rowspan="2">公残</th><th class="smh hr" rowspan="2">延べ<br>時間数</th>';
@@ -1210,10 +1212,12 @@ function renderGrid() {
   $('issues').innerHTML = filled ? errs.concat(warns).slice(0, 300).map(i => `<li class="${i.lv}">${esc(i.msg)}</li>`).join('') : '';
 }
 
-/* ---- 日付の色（日祝＝赤、土曜＝設定で青か赤） ---- */
+/* ---- 日付の色（日祝＝赤、土曜＝設定で青か赤。土曜は日ごとに変更可） ---- */
+// 土曜日のふだんの色：設定が赤、または日付クリックで個別に休日配置にした日は赤
+function satRedDefault(day) { return state.settings.satColor === 'red' || !!day.holOv; }
 function dayKind(day) {
   if (day.w === 0 || day.ph) return 'sun';
-  if (day.w === 6) return state.settings.satColor === 'red' ? 'sun' : 'sat';
+  if (day.w === 6) return (day.red !== undefined ? day.red : satRedDefault(day)) ? 'sun' : 'sat';
   return day.hol ? 'sun' : '';
 }
 // 列全体の色（土＝青、日祝＝赤）。勤務の色が白／空欄のセルに付ける
@@ -1267,7 +1271,7 @@ const who = () => state.settings.adminName || '管理者';
 const onShiftTab = () => $('tab-shift').classList.contains('on');
 const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
 function findLastIdx(a, f) { for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) return i; return -1; }
-function monSnap(mon) { return JSON.stringify({ cells: mon.cells, locks: mon.locks, prev: mon.prev, wish: mon.wish, hol: mon.hol }); }
+function monSnap(mon) { return JSON.stringify({ cells: mon.cells, locks: mon.locks, prev: mon.prev, wish: mon.wish, hol: mon.hol, red: mon.red || {} }); }
 function begin(label) { return { label, ym: state.cur, before: monSnap(ensureMonth(state.cur)) }; }
 function commit(tx) {
   const mon = ensureMonth(tx.ym);
@@ -1486,6 +1490,20 @@ function openShiftPicker() {
 }
 // 右クリックでも一覧を出す（どの記号を選んでいても使える）
 $('gridwrap').addEventListener('contextmenu', e => {
+  // 土曜日の日付を右クリック → その日の色を赤／青に切替（年末年始など）
+  const th = e.target.closest('th.dh');
+  if (th) {
+    e.preventDefault();
+    if (isSubmit()) return;
+    const d = Number(th.dataset.d), ctx = buildCtx(state, state.cur), day = ctx.days[d - 1];
+    if (!day || day.w !== 6 || day.ph) return;
+    const tx = begin('土曜日の色の切替'), mon = ensureMonth(state.cur);
+    const nowRed = dayKind(day) === 'sun', def = satRedDefault(day);
+    mon.red = mon.red || {};
+    if (!nowRed === def) delete mon.red[d]; else mon.red[d] = !nowRed;
+    commit(tx);
+    return;
+  }
   const td = e.target.closest('td.cell'); if (!td) return;
   e.preventDefault();
   if (isSubmit()) return;
@@ -2213,7 +2231,7 @@ function weekDays(start, onlyYm) {
     if (onlyYm && ym !== onlyYm) continue;
     if (!cache[ym]) {
       const mon = state.months[ym];
-      cache[ym] = { mon, days: buildDays(y, m, state.settings.satHoliday, mon && mon.hol),
+      cache[ym] = { mon, days: buildDays(y, m, state.settings.satHoliday, mon && mon.hol, mon && mon.red),
         evts: (state.events || []).filter(e => e.active !== false).map(e => ({ ev: e, days: eventDays(e, y, m) })) };
     }
     const c = cache[ym];
