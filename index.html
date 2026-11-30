@@ -61,7 +61,7 @@
   table.g tr.subrow{display:none}
   body.pmode.subrows table.g tr.subrow{display:table-row}
   body.pmode.subrows table.g tr.subrow td{height:14px}
-  table.g td.c1.nm2{vertical-align:middle}   /* 下段ありのとき：氏名は上下2段を結合して中央に */
+  table.g td.nm2{vertical-align:middle}   /* 下段ありのとき：種別・番号・氏名・夜勤の有無は上下2段を結合して中央に */
   table.g td.hr{min-width:46px}
   table.g th.ag{line-height:1.05;padding:2px 0}
   table.g tr.foot td{text-align:left;padding:4px 8px;font-size:12px;background:#fff;color:var(--sub)}
@@ -1105,7 +1105,7 @@ function renderGrid() {
   const diffBase = lastV && state.showDiff ? lastV.cells : null;
   visRows = []; viewGroups().forEach(g => gMembers(ctx, g).forEach(p => visRows.push(p.id)));
   const evMark = {}; ctx.evts.forEach(x => (x.ev.members || []).forEach(id => x.days.forEach(d => { evMark[id + '_' + d] = (evMark[id + '_' + d] ? evMark[id + '_' + d] + '、' : '') + x.ev.name; })));
-  let h = '<table class="g"><thead><tr><th class="c0" rowspan="2">種別</th><th class="cn" rowspan="2">番号</th><th class="c1" rowspan="2">氏名</th><th class="c2" rowspan="2">夜勤の<br>有無</th>';
+  let h = '<table class="g"><thead><tr><th class="c0" rowspan="2">種別</th><th class="cn" rowspan="2">番号</th><th class="c1" rowspan="2">氏名</th><th class="c2" rowspan="2">夜勤の有無</th>';
   for (let i = 0; i < 3; i++) h += `<th class="pvh" title="前月末">${pd - 2 + i}</th>`;
   for (const day of ctx.days) {
     const cls = dayKind(day);
@@ -1125,7 +1125,9 @@ function renderGrid() {
     const mem = gMembers(ctx, g); if (!mem.length) continue;
     h += `<tr class="grp"><td colspan="${colspan}">${g.label}（${mem.length}名）</td></tr>`;
     for (const p of mem) {
-      h += `<tr><td class="c0"><b class="jm">${jobMark(p.job)}</b></td><td class="cn">${++no}</td><td class="c1${subOn ? ' nm2' : ''}"${subOn ? ' rowspan="2"' : ''} title="${esc(p.name + (p.memo ? '　' + p.memo : ''))}">${esc(p.name)}</td>${ntCell(p)}`;
+      // 下段ありのとき：種別・番号・氏名・夜勤の有無は上下2段を結合する
+      const nm = subOn ? ' nm2' : '', rs = subOn ? ' rowspan="2"' : '';
+      h += `<tr><td class="c0${nm}"${rs}><b class="jm">${jobMark(p.job)}</b></td><td class="cn${nm}"${rs}>${++no}</td><td class="c1${nm}"${rs} title="${esc(p.name + (p.memo ? '　' + p.memo : ''))}">${esc(p.name)}</td>${ntCell(p, nm, rs)}`;
       const pv = ctx.prev[p.id], ro = ctx.prevFromMonth[p.id];
       for (let i = 0; i < 3; i++) { const s = shiftOf(pv[i]); h += `<td class="pv ${ro ? 'ro' : ''}" data-p="${p.id}" data-pv="${i}" style="background:${s ? s.color : '#fff'};color:${shiftFg(pv[i])}" title="${ro ? '前月の勤務表から自動' : '前月末の勤務（手入力）'}">${esc(pv[i])}</td>`; }
       const wp = mon.wish[p.id] || {};
@@ -1142,7 +1144,7 @@ function renderGrid() {
       for (const a of aggs) h += `<td class="sm ag">${st.empty === N ? '' : fmtAgg(a, st.agg[a])}</td>`;
       h += `<td class="sm mk ${st.nights > st.nightMax ? 'ng' : ''}">${p.night ? st.nights + '/' + st.nightMax : '-'}</td></tr>`;
       // 記入用の下段（印刷・Excelのみ）
-      if (subOn) h += `<tr class="subrow"><td class="c0"></td><td class="cn"></td><td class="c2"></td><td class="pvb"></td><td class="pvb"></td><td class="pvb"></td>${ctx.days.map(day => { const cb = colBg(day); return `<td${cb ? ` style="background:${cb}"` : ''}></td>`; }).join('')}${'<td class="sm"></td>'.repeat(sumN - 1)}<td class="sm mk"></td></tr>`;
+      if (subOn) h += `<tr class="subrow"><td class="pvb"></td><td class="pvb"></td><td class="pvb"></td>${ctx.days.map(day => { const cb = colBg(day); return `<td${cb ? ` style="background:${cb}"` : ''}></td>`; }).join('')}${'<td class="sm"></td>'.repeat(sumN - 1)}<td class="sm mk"></td></tr>`;
     }
   }
   // 集計
@@ -1216,7 +1218,7 @@ function evDetail(e, days) {
 }
 // 夜勤の有無のセル（赤字にする種類は職員タブで設定）
 function ntRed(t) { const r = state.settings.ntRed || {}; return r[t] != null ? !!r[t] : ['夜専', '応援ナース', 'パート', '派遣'].includes(t); }
-function ntCell(p) { const t = ntOf(p); return `<td class="c2 ${ntRed(t) ? 'red' : ''}" title="${esc(t)}">${esc(t)}</td>`; }
+function ntCell(p, cls = '', attr = '') { const t = ntOf(p); return `<td class="c2 ${ntRed(t) ? 'red' : ''}${cls}"${attr} title="${esc(t)}">${esc(t)}</td>`; }
 /* ---- 表示切替（全員／看護師／准看護師／看護補助者） ---- */
 // 表示のまとまり（看護師と准看護師は一緒に表示する）
 const DISP_GROUPS = [
@@ -1609,7 +1611,7 @@ function renderWish() {
   // ---- カレンダー ----
   const CH = chains(ctx), isOffWish = w => w && ctx.S[w.code] && ctx.S[w.code].kind !== 'work';
   const hasSched = state.staff.some(p => mon.cells[p.id].some(c => c));
-  let h = '<table class="g"><thead><tr><th class="c0" rowspan="2">種別</th><th class="cn" rowspan="2">番号</th><th class="c1" rowspan="2">氏名</th><th class="c2" rowspan="2">夜勤の<br>有無</th>';
+  let h = '<table class="g"><thead><tr><th class="c0" rowspan="2">種別</th><th class="cn" rowspan="2">番号</th><th class="c1" rowspan="2">氏名</th><th class="c2" rowspan="2">夜勤の有無</th>';
   for (const day of ctx.days) h += `<th class="${dayKind(day)}">${day.d}</th>`;
   h += '<th class="smh" rowspan="2">希望<br>日数</th></tr><tr>';
   for (const day of ctx.days) h += `<th class="${dayKind(day)}">${WDN[day.w]}</th>`;
@@ -2047,8 +2049,8 @@ function exportXlsx(mode) {
   const verText = make ? statusText(mon) : (lastV ? `（第${lastV.v}版）` : '');
   const ward = state.settings.ward || '';
   const headRows = (extraHead) => {
-    const h1 = [cell('種別', sty({ bold: true, fill: '#F0F2F6' })), cell('番号', sty({ bold: true, fill: '#F0F2F6' })), cell('氏名', sty({ bold: true, fill: '#F0F2F6' })), cell('夜勤の', sty({ bold: true, fill: '#F0F2F6', size: 8 }))];
-    const h2 = [cell('', sty({ fill: '#F0F2F6' })), cell('', sty({ fill: '#F0F2F6' })), cell('', sty({ fill: '#F0F2F6' })), cell('有無', sty({ bold: true, fill: '#F0F2F6', size: 8 }))];
+    const h1 = [cell('種別', sty({ bold: true, fill: '#F0F2F6' })), cell('番号', sty({ bold: true, fill: '#F0F2F6' })), cell('氏名', sty({ bold: true, fill: '#F0F2F6' })), cell('夜勤の有無', sty({ bold: true, fill: '#F0F2F6', size: 8 }))];
+    const h2 = [cell('', sty({ fill: '#F0F2F6' })), cell('', sty({ fill: '#F0F2F6' })), cell('', sty({ fill: '#F0F2F6' })), cell('', sty({ fill: '#F0F2F6' }))];
     for (const day of ctx.days) { h1.push(cell(day.d, sty(Object.assign({ bold: true }, dayStyle(day))))); h2.push(cell(WDN[day.w], sty(dayStyle(day)))); }
     extraHead.forEach(([a, b]) => { h1.push(cell(a, sty({ bold: true, fill: '#F0F2F6' }))); h2.push(cell(b, sty({ fill: '#F0F2F6', size: 8 }))); });
     return [h1, h2];
@@ -2059,10 +2061,12 @@ function exportXlsx(mode) {
   const aggs = aggCols(), extra = [['公残', ''], ['延べ', '時間数']].concat(aggs.map(a => [a, ''])); if (make) extra.push(['夜勤', '上限']);
   rows.push(...headRows(extra));
   let no = 0;
-  const merges = [];   // 結合するセル（下段ありのとき、氏名を上下2段で結合）
+  // 結合するセル：見出しの種別・番号・氏名・夜勤の有無（2〜3行目）と、下段ありのときの各職員の同じ4列（上下2段）
+  const headMerges = ['A2:A3', 'B2:B3', 'C2:C3', 'D2:D3'];
+  const merges = headMerges.slice();
   for (const g of viewGroups()) for (const p of gMembers(ctx, g)) {
     const job = p.job;
-    if (state.settings.subRow !== false) { const rn = rows.length + 1; merges.push(`C${rn}:C${rn + 1}`); }
+    if (state.settings.subRow !== false) { const rn = rows.length + 1; for (const col of 'ABCD') merges.push(`${col}${rn}:${col}${rn + 1}`); }
     const r = [cell(jobMark(job), sty({ bold: true })), cell(++no, sty({})), cell(p.name, sty({ left: true })), xNt(p)], wp = mon.wish[p.id] || {};
     for (let d = 0; d < N; d++) {
       const c = mon.cells[p.id][d], s = shiftOf(c), w = make && wp[d];
@@ -2112,7 +2116,7 @@ function exportXlsx(mode) {
   if (make) { rows.push([]); rows.push([cell('青い太枠＝本人の希望（赤字は希望と違う勤務）。人数の赤は必要人数の不足。このファイルは作成用です。スタッフへは「提出用」を配布してください。', sty({ border: false, left: true, size: 9, color: '5B6474' }))]); }
   const lastCol = 4 + N + extra.length - 1;
   const codeW = Math.max(4.2, 1.5 + 2.2 * Math.max(...shifts.map(s => s.code.length)));
-  const sheets = [{ name: `${ctx.y}年${ctx.m}月`, xml: sheetXml(rows, lastCol, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="8" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/><col min="${5 + N}" max="${5 + N}" width="4" customWidth="1"/><col min="${6 + N}" max="${6 + N}" width="7" customWidth="1"/><col min="${7 + N}" max="${lastCol + 1}" width="5" customWidth="1"/>`, merges) }];
+  const sheets = [{ name: `${ctx.y}年${ctx.m}月`, xml: sheetXml(rows, lastCol, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/><col min="${5 + N}" max="${5 + N}" width="4" customWidth="1"/><col min="${6 + N}" max="${6 + N}" width="7" customWidth="1"/><col min="${7 + N}" max="${lastCol + 1}" width="5" customWidth="1"/>`, merges) }];
   // ---- シート2：希望休（作成用のみ） ----
   if (make) {
     const wr = [[cell(`${ctx.y}年${ctx.m}月 希望休一覧　${ward}${viewLabel()}【作成用・配布しないでください】`, sty({ bold: true, size: 14, border: false, left: true, color: 'B03030' }))]];
@@ -2125,7 +2129,7 @@ function exportXlsx(mode) {
       r.push(cell(Object.keys(wp).length, sty({})));
       wr.push(r);
     }
-    sheets.push({ name: '希望休', xml: sheetXml(wr, 4 + N, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="8" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/><col min="${5 + N}" max="${5 + N}" width="5" customWidth="1"/>`) });
+    sheets.push({ name: '希望休', xml: sheetXml(wr, 4 + N, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/><col min="${5 + N}" max="${5 + N}" width="5" customWidth="1"/>`, headMerges) });
   }
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB0B4BC"/></left><right style="thin"><color rgb="FFB0B4BC"/></right><top style="thin"><color rgb="FFB0B4BC"/></top><bottom style="thin"><color rgb="FFB0B4BC"/></bottom><diagonal/></border><border><left style="medium"><color rgb="FF1F5FD0"/></left><right style="medium"><color rgb="FF1F5FD0"/></right><top style="medium"><color rgb="FF1F5FD0"/></top><bottom style="medium"><color rgb="FF1F5FD0"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
