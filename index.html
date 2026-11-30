@@ -61,6 +61,7 @@
   table.g tr.subrow{display:none}
   body.pmode.subrows table.g tr.subrow{display:table-row}
   body.pmode.subrows table.g tr.subrow td{height:14px}
+  table.g td.c1.nm2{vertical-align:middle}   /* 下段ありのとき：氏名は上下2段を結合して中央に */
   table.g td.hr{min-width:46px}
   table.g th.ag{line-height:1.05;padding:2px 0}
   table.g tr.foot td{text-align:left;padding:4px 8px;font-size:12px;background:#fff;color:var(--sub)}
@@ -1119,11 +1120,12 @@ function renderGrid() {
   h += '</tr></thead><tbody>';
   const colspan = 4 + 3 + N + sumN;
   let no = 0;
+  const subOn = state.settings.subRow !== false;   // 下段ありのときは氏名を上下2段の結合セルにする
   for (const g of viewGroups()) {
     const mem = gMembers(ctx, g); if (!mem.length) continue;
     h += `<tr class="grp"><td colspan="${colspan}">${g.label}（${mem.length}名）</td></tr>`;
     for (const p of mem) {
-      h += `<tr><td class="c0"><b class="jm">${jobMark(p.job)}</b></td><td class="cn">${++no}</td><td class="c1" title="${esc(p.name + (p.memo ? '　' + p.memo : ''))}">${esc(p.name)}</td>${ntCell(p)}`;
+      h += `<tr><td class="c0"><b class="jm">${jobMark(p.job)}</b></td><td class="cn">${++no}</td><td class="c1${subOn ? ' nm2' : ''}"${subOn ? ' rowspan="2"' : ''} title="${esc(p.name + (p.memo ? '　' + p.memo : ''))}">${esc(p.name)}</td>${ntCell(p)}`;
       const pv = ctx.prev[p.id], ro = ctx.prevFromMonth[p.id];
       for (let i = 0; i < 3; i++) { const s = shiftOf(pv[i]); h += `<td class="pv ${ro ? 'ro' : ''}" data-p="${p.id}" data-pv="${i}" style="background:${s ? s.color : '#fff'};color:${shiftFg(pv[i])}" title="${ro ? '前月の勤務表から自動' : '前月末の勤務（手入力）'}">${esc(pv[i])}</td>`; }
       const wp = mon.wish[p.id] || {};
@@ -1140,7 +1142,7 @@ function renderGrid() {
       for (const a of aggs) h += `<td class="sm ag">${st.empty === N ? '' : fmtAgg(a, st.agg[a])}</td>`;
       h += `<td class="sm mk ${st.nights > st.nightMax ? 'ng' : ''}">${p.night ? st.nights + '/' + st.nightMax : '-'}</td></tr>`;
       // 記入用の下段（印刷・Excelのみ）
-      h += `<tr class="subrow"><td class="c0"></td><td class="cn"></td><td class="c1"></td><td class="c2"></td><td class="pvb"></td><td class="pvb"></td><td class="pvb"></td>${ctx.days.map(day => { const cb = colBg(day); return `<td${cb ? ` style="background:${cb}"` : ''}></td>`; }).join('')}${'<td class="sm"></td>'.repeat(sumN - 1)}<td class="sm mk"></td></tr>`;
+      if (subOn) h += `<tr class="subrow"><td class="c0"></td><td class="cn"></td><td class="c2"></td><td class="pvb"></td><td class="pvb"></td><td class="pvb"></td>${ctx.days.map(day => { const cb = colBg(day); return `<td${cb ? ` style="background:${cb}"` : ''}></td>`; }).join('')}${'<td class="sm"></td>'.repeat(sumN - 1)}<td class="sm mk"></td></tr>`;
     }
   }
   // 集計
@@ -1883,6 +1885,7 @@ bindSetting('sOff', 'offDefault', e => e.value === '' ? '' : Math.max(0, Number(
 bindSetting('sNightMax', 'nightMaxDefault', e => Math.max(0, Number(e.value) || 0));
 bindSetting('sSat', 'satHoliday', e => e.checked);
 bindSetting('sSubRow', 'subRow', e => e.checked);
+$('sSubRow').addEventListener('change', () => renderGrid());   // 氏名の2段結合を勤務表に反映
 document.querySelectorAll('input[name=sSatColor]').forEach(r => r.onchange = () => { state.settings.satColor = r.value; save(); renderAll(); });
 bindSetting('sAttempts', 'attempts', e => Math.min(5000, Math.max(50, Number(e.value) || 400)));
 function applyPreset(t) {
@@ -2056,8 +2059,10 @@ function exportXlsx(mode) {
   const aggs = aggCols(), extra = [['公残', ''], ['延べ', '時間数']].concat(aggs.map(a => [a, ''])); if (make) extra.push(['夜勤', '上限']);
   rows.push(...headRows(extra));
   let no = 0;
+  const merges = [];   // 結合するセル（下段ありのとき、氏名を上下2段で結合）
   for (const g of viewGroups()) for (const p of gMembers(ctx, g)) {
     const job = p.job;
+    if (state.settings.subRow !== false) { const rn = rows.length + 1; merges.push(`C${rn}:C${rn + 1}`); }
     const r = [cell(jobMark(job), sty({ bold: true })), cell(++no, sty({})), cell(p.name, sty({ left: true })), xNt(p)], wp = mon.wish[p.id] || {};
     for (let d = 0; d < N; d++) {
       const c = mon.cells[p.id][d], s = shiftOf(c), w = make && wp[d];
@@ -2070,7 +2075,7 @@ function exportXlsx(mode) {
     if (make) r.push(cell(p.night ? st.nights + '/' + st.nightMax : '-', sty({ size: 9 })));
     rows.push(r);
     if (state.settings.subRow !== false) {       // 記入用の下段
-      const sr = [cell('', sty({})), cell('', sty({})), cell('', sty({})), cell('', sty({}))];
+      const sr = [cell('', sty({})), cell('', sty({})), cell('', sty({ left: true })), cell('', sty({}))];
       for (let d = 0; d < N; d++) sr.push(cell('', sty({ fill: colBg(ctx.days[d]) })));
       for (let i = 0; i < extra.length; i++) sr.push(cell('', sty({})));
       sr.ht = 11; rows.push(sr);
@@ -2107,7 +2112,7 @@ function exportXlsx(mode) {
   if (make) { rows.push([]); rows.push([cell('青い太枠＝本人の希望（赤字は希望と違う勤務）。人数の赤は必要人数の不足。このファイルは作成用です。スタッフへは「提出用」を配布してください。', sty({ border: false, left: true, size: 9, color: '5B6474' }))]); }
   const lastCol = 4 + N + extra.length - 1;
   const codeW = Math.max(4.2, 1.5 + 2.2 * Math.max(...shifts.map(s => s.code.length)));
-  const sheets = [{ name: `${ctx.y}年${ctx.m}月`, xml: sheetXml(rows, lastCol, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="8" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/><col min="${5 + N}" max="${5 + N}" width="4" customWidth="1"/><col min="${6 + N}" max="${6 + N}" width="7" customWidth="1"/><col min="${7 + N}" max="${lastCol + 1}" width="5" customWidth="1"/>`) }];
+  const sheets = [{ name: `${ctx.y}年${ctx.m}月`, xml: sheetXml(rows, lastCol, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="8" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/><col min="${5 + N}" max="${5 + N}" width="4" customWidth="1"/><col min="${6 + N}" max="${6 + N}" width="7" customWidth="1"/><col min="${7 + N}" max="${lastCol + 1}" width="5" customWidth="1"/>`, merges) }];
   // ---- シート2：希望休（作成用のみ） ----
   if (make) {
     const wr = [[cell(`${ctx.y}年${ctx.m}月 希望休一覧　${ward}${viewLabel()}【作成用・配布しないでください】`, sty({ bold: true, size: 14, border: false, left: true, color: 'B03030' }))]];
@@ -2138,7 +2143,7 @@ function exportXlsx(mode) {
   ];
   return { blob: makeZip(files), name: `勤務表_${ctx.y}年${ctx.m}月${ward ? '_' + ward : ''}${normView() === 'all' ? '' : '_' + DISP_GROUPS.find(g => g.key === normView()).label}_${make ? '作成用' : '提出用'}.xlsx` };
 }
-function sheetXml(rows, lastCol, cols) {
+function sheetXml(rows, lastCol, cols, merges = []) {
   let sd = '';
   rows.forEach((r, ri) => {
     const ht = ri === 0 ? 24 : r.ht;
@@ -2152,7 +2157,7 @@ function sheetXml(rows, lastCol, cols) {
     sd += '</row>';
   });
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colName(lastCol)}${rows.length}"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="4" ySplit="3" topLeftCell="E4" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols>${cols}</cols><sheetData>${sd}</sheetData><mergeCells count="1"><mergeCell ref="A1:${colName(Math.min(lastCol, 20))}1"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="${PAPERS[paperKey()][0] === 'A3' ? 8 : 9}" orientation="${PAPERS[paperKey()][1]}" fitToWidth="1" fitToHeight="${state.settings.fitPage !== false ? 1 : 0}"/></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colName(lastCol)}${rows.length}"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="4" ySplit="3" topLeftCell="E4" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols>${cols}</cols><sheetData>${sd}</sheetData><mergeCells count="${1 + merges.length}"><mergeCell ref="A1:${colName(Math.min(lastCol, 20))}1"/>${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="${PAPERS[paperKey()][0] === 'A3' ? 8 : 9}" orientation="${PAPERS[paperKey()][1]}" fitToWidth="1" fitToHeight="${state.settings.fitPage !== false ? 1 : 0}"/></worksheet>`;
 }
 $('btnXlsx').onclick = () => { try { const x = exportXlsx(state.outMode === 'submit' ? 'submit' : 'make'); download(x.blob, x.name); } catch (e) { alert('出力エラー: ' + e.message); console.error(e); } };
 
