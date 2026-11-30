@@ -1133,7 +1133,9 @@ function renderGrid() {
   h += '</tr></thead><tbody>';
   const colspan = 4 + 3 + N + sumN;
   let no = 0;
-  const subOn = state.settings.subRow !== false;   // 下段ありのときは氏名を上下2段の結合セルにする
+  // 下段ありのときは種別・番号・氏名・夜勤の有無を上下2段の結合セルにする。
+  // 下段は印刷のときだけ見えるので、結合も印刷のときだけ（画面で結合すると隠れた下段の分だけ行がずれるため）
+  const subOn = state.settings.subRow !== false && document.body.classList.contains('pmode');
   for (const g of viewGroups()) {
     const mem = gMembers(ctx, g); if (!mem.length) continue;
     h += `<tr class="grp"><td colspan="${colspan}">${g.label}（${mem.length}名）</td></tr>`;
@@ -1755,6 +1757,7 @@ function preparePrint() {
   const [size, orient] = PAPERS[paperKey()];
   let [w, h] = PAPER_MM[size]; if (orient === 'portrait') [w, h] = [h, w];
   document.body.classList.add('pmode');
+  if ($('tab-shift').classList.contains('on')) renderGrid();   // 印刷用（下段・結合セルあり）に作り直す
   const t = document.querySelector('main section.on .gridwrap table'); if (!t) return;
   t.style.zoom = 1;
   const px = 96 / 25.4, aw = (w - 14) * px - 6, ah = (h - 14) * px - 40;
@@ -1762,7 +1765,11 @@ function preparePrint() {
   if (state.settings.fitPage !== false) { const zh = Math.min(z, ah / t.scrollHeight); if (zh >= 0.45) z = zh; }
   t.style.zoom = z.toFixed(3);
 }
-function endPrint() { document.body.classList.remove('pmode'); document.querySelectorAll('.gridwrap table').forEach(t => t.style.zoom = ''); }
+function endPrint() {
+  const was = document.body.classList.contains('pmode');
+  document.body.classList.remove('pmode'); document.querySelectorAll('.gridwrap table').forEach(t => t.style.zoom = '');
+  if (was && $('tab-shift').classList.contains('on')) renderGrid();   // 画面用（結合なし）に戻す
+}
 window.addEventListener('beforeprint', preparePrint);
 window.addEventListener('afterprint', endPrint);
 $('btnPrint').onclick = () => { preparePrint(); window.print(); };
