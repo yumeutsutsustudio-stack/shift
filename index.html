@@ -525,8 +525,8 @@ function presetShifts(type) {
   // 院内様式：A＝日勤 7.5h、B＝準夜 7.5h（翌日は必ずC）、C＝深夜 8.5h（翌日は公休）、公＝公休、有＝有休、K＝早番 8:00〜16:30（7.5h・日勤に数える）
   if (type === 'abc') return [
     { code: 'A', name: '日勤', color: '#ffffff', fg: '#222222', hours: 7.5, agg: '日勤', kind: 'work', night: false, next: '', forbid: '', auto: true },
-    { code: 'B', name: '準夜', color: '#ffffff', fg: '#2e8b3a', hours: 7.5, agg: '準夜', kind: 'work', night: true, next: 'C', forbid: '', auto: true },
-    { code: 'C', name: '深夜', color: '#ffffff', fg: '#5c7a8a', hours: 8.5, agg: '深夜', kind: 'work', night: true, next: '公', forbid: '', auto: false },
+    { code: 'B', name: '準夜', color: '#ffffff', fg: '#1f5fbf', hours: 7.5, agg: '準夜', kind: 'work', night: true, next: 'C', forbid: '', auto: true },
+    { code: 'C', name: '深夜', color: '#ffffff', fg: '#1f5fbf', hours: 8.5, agg: '深夜', kind: 'work', night: true, next: '公', forbid: '', auto: false },
     { code: '公', name: '公休', color: '#ffffff', fg: '#e0245e', hours: 0, agg: '公休', kind: 'off', night: false, next: '', forbid: '', auto: false },
     { code: '有', name: '有休', color: '#ffffff', fg: '#e0245e', hours: 0, agg: '有休', kind: 'leave', night: false, next: '', forbid: '', auto: false },
     { code: 'K', name: '早番', color: '#ffffff', fg: '#222222', hours: 7.5, agg: '日勤', kind: 'work', night: false, next: '', forbid: '', auto: false },
@@ -965,7 +965,7 @@ function sampleStaff() {
 function defaultState() {
   return {
     settings: { ward: '', shifts: presetShifts('abc'), req: presetReq('abc'), maxConsec: 5, offDefault: '', nightMaxDefault: 12, satHoliday: true, attempts: 400, subRow: true },
-    staff: sampleStaff(), months: {}, cur: nextYm(), brush: '__sel', wishBrush: '__pick', pickerIntro: true, abcLayout: true
+    staff: sampleStaff(), months: {}, cur: nextYm(), brush: '__sel', wishBrush: '__pick', pickerIntro: true, abcLayout: true, fgV2: true
   };
 }
 // 勤務の種類に「時間」「集計の列」「文字色」がない古いデータを補う
@@ -996,6 +996,14 @@ function migrateWard() {
   }
   migrateReq(state.settings);   // 看護師・准看護師の必要人数を「看護職員」にまとめる
   state.settings.shifts.forEach(fillShift);
+  // 文字色の初期値を変更（1回だけ）：準夜・深夜＝同じ青、公休・有休＝同じ赤。その後は設定タブで自由に変えられる
+  if (!state.fgV2) {
+    state.settings.shifts.forEach(x => {
+      if (x.code === 'B' || x.code === 'C') x.fg = '#1f5fbf';
+      if (x.code === '公' || x.code === '有') x.fg = '#e0245e';
+    });
+    state.fgV2 = true;
+  }
   state.settings.shifts.forEach(x => { if (x.code === 'K' && x.name === 'その他（研修等）') x.name = '早番'; });   // K＝早番 8:00〜16:30
   if (!state.pickerIntro) { state.brush = '__sel'; state.wishBrush = '__pick'; state.pickerIntro = true; }
 }
