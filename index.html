@@ -415,7 +415,7 @@
   <div class="card help">
     <h2>使い方（はじめての方へ）</h2>
     <ol>
-      <li><b>設定</b>タブ：最初は院内様式（A＝日勤7.5h、B＝準夜7.5h→翌日C、C＝深夜8.5h→翌日公休、公＝公休、有＝有休、K＝早番 8:00〜16:30・7.5h、日勤に数える）になっています。必要なら2交代／3交代も選べます。平日・休日の必要人数（看護師・准看護師・看護補助者それぞれ）を入れます。</li>
+      <li><b>設定</b>タブ：最初は院内様式（A＝日勤7.5h、B＝準夜7.5h→翌日C、C＝深夜8.5h→翌日公休、公＝公休、有＝有休、K＝早番 8:00〜16:30・7.5h、日勤に数える）になっています。必要なら2交代／3交代も選べます。平日・休日の必要人数（看護職員＝看護師と准看護師の合計、看護補助者）を入れます。看護職員の日勤・夜勤には看護師が必ず1名以上入ります。</li>
       <li><b>職員</b>タブ：職員を登録します（最初はサンプルが入っています）。Excelの名簿から名前をコピーして「まとめて登録」に貼り付けると早いです。夜勤ができない人は「夜勤可」のチェックを外します。</li>
       <li><b>勤務表</b>タブ：画面上の「対象」で年と月を選びます（◀ ▶ で前後の月へ移動）。</li>
       <li>希望休・研修・決まっている夜勤などを先に入れます。記号（休・有・夜など）を選んで、セルをクリック（ドラッグで連続入力）。入れたセルは<b>固定</b>になります。</li>
@@ -472,7 +472,7 @@
     </ul>
     <h2>自動作成で守るルール</h2>
     <ul>
-      <li>平日／休日ごとの必要人数（職種別）</li>
+      <li>平日／休日ごとの必要人数（看護職員・看護補助者）</li>
       <li>夜勤の翌日は「明」、明けの翌日は「休」など、設定した組み合わせ（2交代の初期設定）</li>
       <li>連続勤務の上限、夜勤回数の上限、夜勤できない人には夜勤を入れない</li>
       <li>一人ひとりの公休数をそろえる。夜勤回数と土日祝の休みもなるべく公平に</li>
@@ -492,6 +492,29 @@ const JOBS = ['看護師', '准看護師', '看護補助者'];
 const JOB_SHORT = { '看護師': '看護師', '准看護師': '准看護師', '看護補助者': '補助者' };
 const JOB_MARK = { '看護師': '正', '准看護師': '准', '看護補助者': '補' };   // 勤務表の「種別」欄の表記
 const jobMark = j => JOB_MARK[j] || j;
+// 必要人数のまとまり（看護師と准看護師は合わせて「看護職員」として数える）
+const REQ_GROUPS = [
+  { key: '看護職員', label: '看護職員（看護師・准看護師）', jobs: ['看護師', '准看護師'] },
+  { key: '看護補助者', label: '看護補助者', jobs: ['看護補助者'] },
+];
+const REQ_KEYS = REQ_GROUPS.map(g => g.key);
+const reqGroupOf = job => (REQ_GROUPS.find(g => g.jobs.includes(job)) || REQ_GROUPS[0]).key;
+// 看護職員の必要人数がある勤務帯（日勤・夜勤）には、看護師を必ずこの人数以上入れる
+const RN_GROUP = '看護職員', RN_JOB = '看護師', RN_MIN = 1;
+// 古い形（看護師・准看護師が別々）の必要人数を「看護職員」に合算する
+function migrateReq(st) {
+  const q = st.req || (st.req = {});
+  if (!q[RN_GROUP]) {
+    const m = {};
+    for (const j of ['看護師', '准看護師']) for (const c in (q[j] || {})) {
+      m[c] = m[c] || { wd: 0, hd: 0 };
+      m[c].wd += Number(q[j][c].wd) || 0; m[c].hd += Number(q[j][c].hd) || 0;
+    }
+    q[RN_GROUP] = m;
+  }
+  delete q['看護師']; delete q['准看護師'];
+  if (!q['看護補助者']) q['看護補助者'] = {};
+}
 // 夜勤の有無（勤務表の氏名の隣に表示）
 const NIGHT_TYPES = ['有', '無', '夜専', '応援ナース', 'パート', '派遣'];
 const ntOf = p => NIGHT_TYPES.includes(p.nightType) ? p.nightType : (p.night ? '有' : '無');
@@ -525,18 +548,15 @@ function presetShifts(type) {
 }
 function presetReq(type) {
   if (type === 'abc') return {
-    '看護師': { 'A': { wd: 4, hd: 3 }, 'B': { wd: 2, hd: 2 } },
-    '准看護師': { 'A': { wd: 0, hd: 0 }, 'B': { wd: 0, hd: 0 } },
+    '看護職員': { 'A': { wd: 4, hd: 3 }, 'B': { wd: 2, hd: 2 } },
     '看護補助者': { 'A': { wd: 2, hd: 1 }, 'B': { wd: 0, hd: 0 } },
   };
   if (type === '3') return {
-    '看護師': { '日': { wd: 7, hd: 4 }, '準': { wd: 3, hd: 3 }, '深': { wd: 3, hd: 3 } },
-    '准看護師': { '日': { wd: 0, hd: 0 }, '準': { wd: 0, hd: 0 }, '深': { wd: 0, hd: 0 } },
+    '看護職員': { '日': { wd: 7, hd: 4 }, '準': { wd: 3, hd: 3 }, '深': { wd: 3, hd: 3 } },
     '看護補助者': { '日': { wd: 3, hd: 2 }, '準': { wd: 1, hd: 1 }, '深': { wd: 0, hd: 0 } },
   };
   return {
-    '看護師': { '日': { wd: 7, hd: 4 }, '夜': { wd: 3, hd: 3 } },
-    '准看護師': { '日': { wd: 0, hd: 0 }, '夜': { wd: 0, hd: 0 } },
+    '看護職員': { '日': { wd: 7, hd: 4 }, '夜': { wd: 3, hd: 3 } },
     '看護補助者': { '日': { wd: 3, hd: 2 }, '夜': { wd: 1, hd: 1 } },
   };
 }
@@ -649,9 +669,12 @@ function buildCtx(state, ym, opts) {
   const reqOf = (job, code, hol) => { const r = st.req[job] && st.req[job][code]; return r ? (Number(hol ? r.hd : r.wd) || 0) : 0; };
   const nightMax = p => (p.nightMax === '' || p.nightMax == null) ? (isNightOnly(p) ? Math.ceil(N / 3) : Number(st.nightMaxDefault)) : Number(p.nightMax);
   const offTarget = p => (p.off === '' || p.off == null) ? offDefault : Number(p.off);
-  const members = {}; JOBS.forEach(j => members[j] = staff.filter(p => p.job === j));
+  // members は必要人数のまとまりごと（看護職員＝看護師＋准看護師、看護補助者）
+  const members = {}; REQ_GROUPS.forEach(g => members[g.key] = staff.filter(p => reqGroupOf(p.job) === g.key));
+  // その勤務帯に必要な看護師の最低人数（看護職員の必要人数があるときだけ）
+  const rnNeed = (code, hol) => Math.min(RN_MIN, reqOf(RN_GROUP, code, hol));
   return { y, m, days, N, S, shifts: st.shifts, offCode, defCode, autoOff, offDefault, staff, prev, prevFromMonth, base, evts,
-    autoWork, reqOf, nightMax, offTarget, members, jobs: JOBS, maxConsec: Number(st.maxConsec) || 5, cells: mon.cells };
+    autoWork, reqOf, rnNeed, nightMax, offTarget, members, jobs: REQ_KEYS, maxConsec: Number(st.maxConsec) || 5, cells: mon.cells };
 }
 
 function generateOnce(ctx, rnd) {
@@ -725,10 +748,14 @@ function generateOnce(ctx, rnd) {
       const mem = ctx.members[job];
       for (const code of ctx.autoWork) {
         const r = ctx.reqOf(job, code, hol); if (!r) continue;
-        let have = 0; for (const p of mem) if (G[p.id][d] === code) have++;
+        let have = 0, rn = 0; for (const p of mem) if (G[p.id][d] === code) { have++; if (p.job === RN_JOB) rn++; }
+        const rnNeed = job === RN_GROUP ? ctx.rnNeed(code, hol) : 0;
         while (have < r) {
+          // 看護師がまだ足りないうちは、入れる看護師がいれば看護師から選ぶ
+          const onlyRN = rn < rnNeed && mem.some(p => p.job === RN_JOB && G[p.id][d] === '' && can(p, d, code));
           let best = null, bs = Infinity;
           for (const p of mem) {
+            if (onlyRN && p.job !== RN_JOB) continue;
             if (G[p.id][d] !== '' || !can(p, d, code)) continue;
             const e = Math.max(1, empties(G[p.id], d));
             const pr = (ctx.offTarget(p) - OFF[p.id]) / e;
@@ -737,7 +764,7 @@ function generateOnce(ctx, rnd) {
             if (s < bs) { bs = s; best = p; }
           }
           if (!best) break;
-          place(best, d, code); have++;
+          place(best, d, code); have++; if (best.job === RN_JOB) rn++;
         }
       }
     }
@@ -787,14 +814,24 @@ function evaluate(ctx, G, fast) {
   const issues = [], R = fast ? null : issues; let score = 0;
   const TG = chainTargets(ctx);
   const dayCnt = {};
-  for (const job of ctx.jobs) { dayCnt[job] = {}; for (const s of ctx.shifts) dayCnt[job][s.code] = new Array(N).fill(0); }
+  // dayCnt：職種ごとの人数（表示用）、grpCnt：必要人数のまとまりごとの人数（看護職員＝看護師＋准看護師）
+  for (const job of JOBS) { dayCnt[job] = {}; for (const s of ctx.shifts) dayCnt[job][s.code] = new Array(N).fill(0); }
   for (const p of staff) { const row = G[p.id] || []; for (let d = 0; d < N; d++) { const c = row[d]; if (c && dayCnt[p.job] && dayCnt[p.job][c]) dayCnt[p.job][c][d]++; } }
+  const grpCnt = {};
+  for (const g of REQ_GROUPS) {
+    grpCnt[g.key] = {};
+    for (const s of ctx.shifts) { const a = new Array(N).fill(0); for (const j of g.jobs) for (let d = 0; d < N; d++) a[d] += dayCnt[j][s.code][d]; grpCnt[g.key][s.code] = a; }
+  }
   let shortage = 0;
   for (let d = 0; d < N; d++) for (const job of ctx.jobs) for (const s of ctx.shifts) {
     if (!ctx.members[job].length) continue;
-    const r = ctx.reqOf(job, s.code, days[d].hol), c = dayCnt[job][s.code][d];
+    const r = ctx.reqOf(job, s.code, days[d].hol), c = grpCnt[job][s.code][d];
     if (s.night && s.auto && c > r) score += (c - r) * 60;          // 必要人数を超える夜勤は入れない
     if (r && c < r) { shortage += r - c; score += (r - c) * 1000; R && R.push({ lv: 'err', d, job, msg: `${d + 1}日(${WDN[days[d].w]}) ${job}の${s.name}が ${r - c}名不足（${c}/${r}）` }); }
+    if (job === RN_GROUP) {                                          // 看護師を必ず1名以上
+      const rq = ctx.rnNeed(s.code, days[d].hol), rc = dayCnt[RN_JOB][s.code][d];
+      if (rq && rc < rq) { score += (rq - rc) * 1000; R && R.push({ lv: 'err', d, job, msg: `${d + 1}日(${WDN[days[d].w]}) ${s.name}に看護師がいません（看護師${rc}名／${rq}名以上必要）` }); }
+    }
   }
   const ratios = {}, holOffs = [], stats = {};
   for (const p of staff) {
@@ -833,6 +870,13 @@ function evaluate(ctx, G, fast) {
     let need = 0; for (let d = 0; d < N; d++) for (const s of ctx.shifts) if (s.night) need += ctx.reqOf(job, s.code, days[d].hol);
     const cap = ctx.members[job].filter(p => p.night).reduce((a, p) => a + ctx.nightMax(p), 0);
     if (need > cap) R.unshift({ lv: 'err', job, msg: `【人数の目安】${job}：今月の夜勤は延べ ${need}回必要ですが、夜勤できる人の上限の合計は ${cap}回です。夜勤上限か夜勤できる人数を増やしてください。` });
+    if (job === RN_GROUP) {
+      // 準夜→深夜のように続けて入る夜勤も、夜勤の回数に数える
+      const CHN = chains(ctx), nOf = c => (CHN[c] || [c]).filter(x => S[x] && S[x].night).length;
+      let rnN = 0; for (let d = 0; d < N; d++) for (const s of ctx.shifts) if (s.night && s.auto) rnN += ctx.rnNeed(s.code, days[d].hol) * nOf(s.code);
+      const rnCap = ctx.members[job].filter(p => p.job === RN_JOB && p.night).reduce((a, p) => a + ctx.nightMax(p), 0);
+      if (rnN > rnCap) R.unshift({ lv: 'err', job, msg: `【人数の目安】夜勤には毎回看護師が${RN_MIN}名以上必要で、今月は延べ ${rnN}回ですが、夜勤できる看護師の上限の合計は ${rnCap}回です。看護師の夜勤上限か夜勤できる看護師を増やしてください。` });
+    }
   }
   // 委員会・行事の出席者が日勤になっているか
   if (ctx.defCode) for (const x of (ctx.evts || [])) for (const pid of dayMembersOf(x.ev)) {
@@ -841,10 +885,10 @@ function evaluate(ctx, G, fast) {
   }
   score += Object.values(ratios).reduce((a, v) => a + variance(v), 0) * 400 + variance(holOffs) * 4;
   if (ctx.defCode) for (const job of ctx.jobs) {
-    const arr = dayCnt[job][ctx.defCode];
+    const arr = grpCnt[job][ctx.defCode];
     score += variance(arr.filter((_, d) => !days[d].hol)) * 3 + variance(arr.filter((_, d) => days[d].hol)) * 3;
   }
-  return { score, issues, dayCnt, stats, shortage };
+  return { score, issues, dayCnt, grpCnt, stats, shortage };
 }
 
 // 仕上げ：入れ替えを繰り返して点数（違反）を減らす
@@ -866,7 +910,7 @@ function improve(ctx, G, ms) {
         const s = evaluate(ctx, G, true).score;
         if (s <= cur) cur = s; else [row[a], row[b]] = [row[b], row[a]];
       } else if (r < 0.7) {                            // 同じ日の2人を入れ替え
-        const mem = ctx.members[p.job], q = mem[ri(mem.length)], d = ri(N), rq = G[q.id];
+        const mem = ctx.members[reqGroupOf(p.job)], q =mem[ri(mem.length)], d = ri(N), rq = G[q.id];
         if (q === p || locked(p, d) || locked(q, d) || row[d] === rq[d] || !single(row[d]) || !single(rq[d])) continue;
         [row[d], rq[d]] = [rq[d], row[d]];
         const s = evaluate(ctx, G, true).score;
@@ -901,7 +945,7 @@ function generate(ctx, attempts, timeLimitMs, improveMs) {
   improve(ctx, best.G, improveMs == null ? 1500 : improveMs);
   return { G: best.G, ev: evaluate(ctx, best.G) };
 }
-if (typeof module !== 'undefined') module.exports = { presetShifts, presetReq, jpHolidays, buildDays, buildCtx, generate, evaluate, JOBS };
+if (typeof module !== 'undefined') module.exports = { presetShifts, presetReq, jpHolidays, buildDays, buildCtx, generate, evaluate, JOBS, REQ_GROUPS, migrateReq };
 </script>
 
 <script>
@@ -932,7 +976,6 @@ function fillShift(sh) {
 }
 // 1病棟分のデータを最新の形に直す（古いデータの移行）
 function migrateWard() {
-  if (!state.settings.req['准看護師']) { state.settings.req['准看護師'] = {}; state.settings.shifts.filter(x => x.kind === 'work' && x.auto).forEach(x => state.settings.req['准看護師'][x.code] = { wd: 0, hd: 0 }); }
   // 院内様式（A・B・C）へ移行：初期設定（日・夜・明・休・有）のまま使っていた場合だけ自動で切り替える
   if (!state.abcLayout) {
     const codes = state.settings.shifts.map(x => x.code).join(',');
@@ -951,6 +994,7 @@ function migrateWard() {
     }
     state.abcLayout = true;
   }
+  migrateReq(state.settings);   // 看護師・准看護師の必要人数を「看護職員」にまとめる
   state.settings.shifts.forEach(fillShift);
   state.settings.shifts.forEach(x => { if (x.code === 'K' && x.name === 'その他（研修等）') x.name = '早番'; });   // K＝早番 8:00〜16:30
   if (!state.pickerIntro) { state.brush = '__sel'; state.wishBrush = '__pick'; state.pickerIntro = true; }
@@ -1129,7 +1173,7 @@ function renderGrid() {
     : `${ctx.y}年${ctx.m}月 勤務表　${state.settings.ward || ''}${viewLabel()}　${statusText(mon)}【作成用】`;
   renderStatus(mon); paintSel();
   // チェック結果（表示中の職種のみ）
-  const vj = viewJobs(), jobOf = {}; state.staff.forEach(p => jobOf[p.id] = p.job);
+  const vj = viewJobs().concat(viewGroups().map(g => g.reqKey)), jobOf = {}; state.staff.forEach(p => jobOf[p.id] = p.job);
   const shown = ev.issues.filter(i => vj.includes(i.job || jobOf[i.pid]));
   const errs = shown.filter(i => i.lv === 'err'), warns = shown.filter(i => i.lv === 'warn');
   const filled = state.staff.some(p => mon.cells[p.id].some(c => c));
@@ -1166,15 +1210,15 @@ function ntCell(p) { const t = ntOf(p); return `<td class="c2 ${ntRed(t) ? 'red'
 /* ---- 表示切替（全員／看護師／准看護師／看護補助者） ---- */
 // 表示のまとまり（看護師と准看護師は一緒に表示する）
 const DISP_GROUPS = [
-  { key: '看護', label: '看護師・准看護師', mark: '正・准', jobs: ['看護師', '准看護師'] },
-  { key: '看護補助者', label: '看護補助者', mark: '補', jobs: ['看護補助者'] },
+  { key: '看護', label: '看護師・准看護師', mark: '正・准', jobs: ['看護師', '准看護師'], reqKey: '看護職員' },
+  { key: '看護補助者', label: '看護補助者', mark: '補', jobs: ['看護補助者'], reqKey: '看護補助者' },
 ];
 function normView() { const v = state.view; if (v === '看護師' || v === '准看護師') return '看護'; return DISP_GROUPS.some(g => g.key === v) ? v : 'all'; }
 function viewGroups() { const v = normView(); return v === 'all' ? DISP_GROUPS : DISP_GROUPS.filter(g => g.key === v); }
 function viewJobs() { return viewGroups().flatMap(g => g.jobs); }
 function viewLabel() { const v = normView(); return v === 'all' ? '' : `（${DISP_GROUPS.find(g => g.key === v).label}）`; }
 function gMembers(ctx, g) { return ctx.staff.filter(p => g.jobs.includes(p.job)); }
-function gReq(ctx, g, code, hol) { return g.jobs.reduce((a, j) => a + ctx.reqOf(j, code, hol), 0); }
+function gReq(ctx, g, code, hol) { return ctx.reqOf(g.reqKey, code, hol); }
 function gCnt(ev, g, code, d) { return g.jobs.reduce((a, j) => a + ((ev.dayCnt[j] || {})[code] || [])[d] || 0, 0); }
 function renderModeSel() {
   const sub = state.outMode === 'submit';
@@ -1792,15 +1836,16 @@ function renderSettings() {
   // 必要人数
   const ws = st.shifts.filter(s => s.kind === 'work' && s.auto);
   let r = '<table class="t"><tr><th rowspan="2">職種</th>' + ws.map(s => `<th colspan="2">${esc(s.name)}（${esc(s.code)}）</th>`).join('') + '</tr><tr>' + ws.map(() => '<th>平日</th><th>休日</th>').join('') + '</tr>';
-  for (const j of JOBS) {
-    r += `<tr><th>${j}</th>`;
+  for (const g of REQ_GROUPS) {
+    const j = g.key;
+    r += `<tr><th>${esc(g.label)}</th>`;
     for (const s of ws) {
       const q = (st.req[j] && st.req[j][s.code]) || { wd: 0, hd: 0 };
       r += `<td><input type="number" min="0" data-j="${j}" data-c="${esc(s.code)}" data-k="wd" value="${q.wd}"></td><td><input type="number" min="0" data-j="${j}" data-c="${esc(s.code)}" data-k="hd" value="${q.hd}"></td>`;
     }
     r += '</tr>';
   }
-  $('reqTable').innerHTML = r + '</table><div class="muted" style="margin-top:6px">「休日」は日曜・祝日（設定により土曜も）。勤務表の日付をクリックすると、年末年始などを個別に休日扱いにできます。必要人数は「最低限」の人数で、余った人は日勤または休みに振り分けられます。</div>';
+  $('reqTable').innerHTML = r + '</table><div class="muted" style="margin-top:6px">「休日」は日曜・祝日（設定により土曜も）。勤務表の日付をクリックすると、年末年始などを個別に休日扱いにできます。必要人数は「最低限」の人数で、余った人は日勤または休みに振り分けられます。<br>看護職員は看護師と准看護師を合わせた人数です。看護職員の必要人数がある勤務帯（日勤・夜勤）には、<b>看護師を必ず1名以上</b>配置します。</div>';
   $('reqTable').querySelectorAll('input').forEach(inp => inp.onchange = () => {
     const j = inp.dataset.j, c = inp.dataset.c; st.req[j] = st.req[j] || {}; st.req[j][c] = st.req[j][c] || { wd: 0, hd: 0 };
     st.req[j][c][inp.dataset.k] = Math.max(0, Number(inp.value) || 0); save();
@@ -1809,7 +1854,7 @@ function renderSettings() {
 // 記号の変更：作成済みの勤務表・必要人数・翌日ルールもまとめて書き換える
 function renameCode(oldC, newC) {
   const st = state.settings;
-  for (const j of JOBS) if (st.req[j] && st.req[j][oldC]) { st.req[j][newC] = st.req[j][oldC]; delete st.req[j][oldC]; }
+  for (const j of Object.keys(st.req)) if (st.req[j] && st.req[j][oldC]) { st.req[j][newC] = st.req[j][oldC]; delete st.req[j][oldC]; }
   for (const s of st.shifts) {
     if (s.next === oldC) s.next = newC;
     s.forbid = String(s.forbid || '').split(/[,、\s]+/).filter(Boolean).map(c => c === oldC ? newC : c).join(',');
