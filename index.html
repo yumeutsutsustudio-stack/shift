@@ -377,7 +377,7 @@
         <label><input type="radio" name="sSatColor" value="blue"> <span style="color:#1f5fd0;font-weight:bold">青</span></label>
         <label style="margin-left:12px"><input type="radio" name="sSatColor" value="red"> <span style="color:#d02020;font-weight:bold">赤</span></label>
         <span class="muted">勤務表・希望休・印刷・Excelの日付の色です（祝日の土曜日は赤。勤務表の土曜日の日付を右クリックすると、その日だけ赤／青を切り替えられます）</span></td></tr>
-      <tr><th>印刷・Excelの下段</th><td><label><input type="checkbox" id="sSubRow"> 各職員の下に記入用の空き行を入れる（院内様式の2段組み）</label></td></tr>
+      <tr><th>印刷・Excelの下段</th><td><label><input type="checkbox" id="sSubRow"> 各職員の下に記入用の空き行を入れる（2段組み）</label></td></tr>
       <tr><th>土曜日の配置</th><td><label><input type="checkbox" id="sSat"> 土曜日も休日（日祝）の必要人数にする</label></td></tr>
       <tr><th>印刷の用紙</th><td><select id="sPaper" class="paperSel"></select>
         <label style="margin-left:10px"><input type="checkbox" id="sFit"> 1枚に収める（縦も縮小）</label>
@@ -388,9 +388,9 @@
   <div class="card">
     <h2>勤務の種類</h2>
     <div class="row" style="margin-bottom:8px">
-      <button class="b p" id="presetAbc">院内様式（A・B・C）にする</button>
-      <button class="b" id="preset2">2交代の初期設定にする</button>
+      <button class="b p" id="preset2">2交代の初期設定にする</button>
       <button class="b" id="preset3">3交代の初期設定にする</button>
+      <button class="b" id="presetAbc" title="A＝日勤、B＝準夜→翌日C、C＝深夜→翌日公休、公＝公休、有＝有休、K＝早番">A・B・C様式にする</button>
       <span class="muted">（勤務の種類と必要人数が置き換わります）</span>
     </div>
     <div id="shiftTable"></div>
@@ -428,7 +428,7 @@
   <div class="card help">
     <h2>使い方（はじめての方へ）</h2>
     <ol>
-      <li><b>設定</b>タブ：最初は院内様式（A＝日勤7.5h、B＝準夜7.5h→翌日C、C＝深夜8.5h→翌日公休、公＝公休、有＝有休、K＝早番 8:00〜16:30・7.5h、日勤に数える）になっています。必要なら2交代／3交代も選べます。平日・休日の必要人数（看護職員＝看護師と准看護師の合計、看護補助者）を入れます。看護職員の日勤・夜勤には看護師が必ず1名以上入ります。</li>
+      <li><b>設定</b>タブ：最初は2交代（日＝日勤、夜＝夜勤→翌日明、明＝夜勤明け→翌日休、休＝公休、有＝有休）になっています。必要なら3交代や、A・B・C様式（A＝日勤7.5h、B＝準夜7.5h→翌日C、C＝深夜8.5h→翌日公休、公＝公休、有＝有休、K＝早番 8:00〜16:30・7.5h、日勤に数える）も選べます。勤務の記号・名称は病院の表記に合わせて変えられます。平日・休日の必要人数（看護職員＝看護師と准看護師の合計、看護補助者）を入れます。看護職員の日勤・夜勤には看護師が必ず1名以上入ります。</li>
       <li><b>職員</b>タブ：職員を登録します（最初はサンプルが入っています）。Excelの名簿から名前をコピーして「まとめて登録」に貼り付けると早いです。夜勤ができない人は「夜勤可」のチェックを外します。</li>
       <li><b>勤務表</b>タブ：画面上の「対象」で年と月を選びます（◀ ▶ で前後の月へ移動）。</li>
       <li>希望休・研修・決まっている夜勤などを先に入れます。記号（休・有・夜など）を選んで、セルをクリック（ドラッグで連続入力）。入れたセルは<b>固定</b>になります。</li>
@@ -978,10 +978,12 @@ function sampleStaff() {
   return a;
 }
 function defaultState() {
-  return {
-    settings: { ward: '', shifts: presetShifts('abc'), req: presetReq('abc'), maxConsec: 5, offDefault: '', nightMaxDefault: 12, satHoliday: true, attempts: 400, subRow: true },
+  const st = {
+    settings: { ward: '', shifts: presetShifts('2'), req: presetReq('2'), maxConsec: 5, offDefault: '', nightMaxDefault: 6, satHoliday: true, attempts: 400, subRow: true },
     staff: sampleStaff(), months: {}, cur: nextYm(), brush: '__sel', wishBrush: '__pick', pickerIntro: true, abcLayout: true, fgV2: true
   };
+  st.settings.shifts.forEach(fillShift);   // 時間・集計の列・文字色を補う
+  return st;
 }
 // 勤務の種類に「時間」「集計の列」「文字色」がない古いデータを補う
 function fillShift(sh) {
@@ -991,24 +993,9 @@ function fillShift(sh) {
 }
 // 1病棟分のデータを最新の形に直す（古いデータの移行）
 function migrateWard() {
-  // 院内様式（A・B・C）へ移行：初期設定（日・夜・明・休・有）のまま使っていた場合だけ自動で切り替える
-  if (!state.abcLayout) {
-    const codes = state.settings.shifts.map(x => x.code).join(',');
-    const anyFinal = Object.values(state.months).some(mo => (mo.versions || []).length);
-    if (codes === '日,夜,明,休,有' && !anyFinal) {
-      const map = { '日': 'A', '夜': 'B', '明': 'C', '休': '公', '有': '有' };
-      for (const ym in state.months) {
-        const mo = state.months[ym];
-        for (const id in (mo.cells || {})) mo.cells[id] = mo.cells[id].map(c => map[c] != null ? map[c] : c);
-        for (const id in (mo.prev || {})) mo.prev[id] = mo.prev[id].map(c => map[c] != null ? map[c] : c);
-        for (const id in (mo.wish || {})) for (const d in mo.wish[id]) { const w = mo.wish[id][d]; if (map[w.code] != null) w.code = map[w.code]; }
-      }
-      state.settings.shifts = presetShifts('abc'); state.settings.req = presetReq('abc'); state.settings.nightMaxDefault = 12;
-      if (state.settings.subRow == null) state.settings.subRow = true;
-      if (['日', '夜', '明', '休', '有'].includes(state.brush)) state.brush = '__sel';
-    }
-    state.abcLayout = true;
-  }
+  // 以前は2交代（日・夜・明・休・有）のデータをA・B・C様式へ自動で置き換えていたが、
+  // 2交代を標準にしたため置き換えはしない（A・B・C様式は設定タブのボタンで選ぶ）
+  if (!state.abcLayout) state.abcLayout = true;
   migrateReq(state.settings);   // 看護師・准看護師の必要人数を「看護職員」にまとめる
   state.settings.shifts.forEach(fillShift);
   // 文字色の初期値を変更（1回だけ）：準夜・深夜＝同じ青、公休・有休＝同じ赤。その後は設定タブで自由に変えられる
@@ -1929,7 +1916,7 @@ $('sSubRow').addEventListener('change', () => renderGrid());   // 氏名の2段�
 document.querySelectorAll('input[name=sSatColor]').forEach(r => r.onchange = () => { state.settings.satColor = r.value; save(); renderAll(); });
 bindSetting('sAttempts', 'attempts', e => Math.min(5000, Math.max(50, Number(e.value) || 400)));
 function applyPreset(t) {
-  if (!confirm(`${t === 'abc' ? '院内様式（A・B・C）' : t + '交代'}の初期設定に置き換えます。勤務の種類と必要人数が変わります。よろしいですか？`)) return;
+  if (!confirm(`${t === 'abc' ? 'A・B・C様式' : t + '交代'}の初期設定に置き換えます。勤務の種類と必要人数が変わります。よろしいですか？`)) return;
   state.settings.shifts = presetShifts(t); state.settings.req = presetReq(t); state.settings.shifts.forEach(fillShift);
 state.settings.shifts.forEach(x => { if (x.code === 'K' && x.name === 'その他（研修等）') x.name = '早番'; });   // K＝早番 8:00〜16:30
   state.settings.nightMaxDefault = t === 'abc' ? 12 : t === '3' ? 10 : 6;
