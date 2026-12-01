@@ -388,11 +388,18 @@
   <div class="card">
     <h2>勤務の種類</h2>
     <div class="row" style="margin-bottom:8px">
-      <button class="b p" id="preset2">2交代の初期設定にする</button>
+      <button class="b p" id="presetHouse">院内様式にする</button>
+      <button class="b" id="preset2">2交代の初期設定にする</button>
       <button class="b" id="preset3">3交代の初期設定にする</button>
-      <button class="b" id="presetAbc" title="A＝日勤、B＝準夜→翌日C、C＝深夜→翌日公休、公＝公休、有＝有休、K＝早番">A・B・C様式にする</button>
       <span class="muted">（勤務の種類と必要人数が置き換わります）</span>
     </div>
+    <div class="row" style="margin-bottom:4px">
+      <span class="muted">登録中の院内様式：</span><b id="houseName"></b>
+      <button class="b" id="houseSave">今の設定を院内様式として登録</button>
+      <button class="b" id="houseExport">院内様式をファイルに書き出し</button>
+      <label class="b" style="display:inline-block">院内様式を読み込み<input type="file" id="houseImport" accept=".json" style="display:none"></label>
+    </div>
+    <div class="muted" style="margin-bottom:10px">自分の病院で使っている勤務の種類（記号・名称・時間・翌日のルール）と必要人数を下の表で整えてから「今の設定を院内様式として登録」を押すと、いつでも「院内様式にする」で呼び出せます。登録後は、新しく作る病棟や初期化した病棟も院内様式で始まります。書き出したファイルを別のパソコンで読み込めば、同じ様式を使えます。</div>
     <div id="shiftTable"></div>
     <div class="row" style="margin-top:8px"><button class="b" id="addShift">＋ 勤務の種類を追加</button></div>
     <div class="muted" style="margin-top:6px">
@@ -428,7 +435,7 @@
   <div class="card help">
     <h2>使い方（はじめての方へ）</h2>
     <ol>
-      <li><b>設定</b>タブ：最初は2交代（日＝日勤、夜＝夜勤→翌日明、明＝夜勤明け→翌日休、休＝公休、有＝有休）になっています。必要なら3交代や、A・B・C様式（A＝日勤7.5h、B＝準夜7.5h→翌日C、C＝深夜8.5h→翌日公休、公＝公休、有＝有休、K＝早番 8:00〜16:30・7.5h、日勤に数える）も選べます。勤務の記号・名称は病院の表記に合わせて変えられます。平日・休日の必要人数（看護職員＝看護師と准看護師の合計、看護補助者）を入れます。看護職員の日勤・夜勤には看護師が必ず1名以上入ります。</li>
+      <li><b>設定</b>タブ：最初は2交代（日＝日勤、夜＝夜勤→翌日明、明＝夜勤明け→翌日休、休＝公休、有＝有休）になっています。必要なら3交代も選べます。勤務の記号・名称・時間は病院の表記に合わせて変えられ、整えた設定を「<b>院内様式</b>」として登録しておけば、いつでもボタンひとつで呼び出せます（ファイルに書き出して別のパソコンでも使えます）。平日・休日の必要人数（看護職員＝看護師と准看護師の合計、看護補助者）を入れます。看護職員の日勤・夜勤には看護師が必ず1名以上入ります。</li>
       <li><b>職員</b>タブ：職員を登録します（最初はサンプルが入っています）。Excelの名簿から名前をコピーして「まとめて登録」に貼り付けると早いです。夜勤ができない人は「夜勤可」のチェックを外します。</li>
       <li><b>勤務表</b>タブ：画面上の「対象」で年と月を選びます（◀ ▶ で前後の月へ移動）。</li>
       <li>希望休・研修・決まっている夜勤などを先に入れます。記号（休・有・夜など）を選んで、セルをクリック（ドラッグで連続入力）。入れたセルは<b>固定</b>になります。</li>
@@ -983,6 +990,7 @@ function defaultState() {
     staff: sampleStaff(), months: {}, cur: nextYm(), brush: '__sel', wishBrush: '__pick', pickerIntro: true, abcLayout: true, fgV2: true
   };
   st.settings.shifts.forEach(fillShift);   // 時間・集計の列・文字色を補う
+  if (root && root.house) applyHouseTo(st, root.house);   // 院内様式が登録されていれば、それで始める
   return st;
 }
 // 勤務の種類に「時間」「集計の列」「文字色」がない古いデータを補う
@@ -1009,6 +1017,26 @@ function migrateWard() {
   state.settings.shifts.forEach(x => { if (x.code === 'K' && x.name === 'その他（研修等）') x.name = '早番'; });   // K＝早番 8:00〜16:30
   if (!state.pickerIntro) { state.brush = '__sel'; state.wishBrush = '__pick'; state.pickerIntro = true; }
 }
+// ===== 院内様式（病院ごとの勤務の種類・必要人数を登録して呼び出す。全病棟で共通、root.house に保存） =====
+const HOUSE_TYPE = 'nurseShiftTool_houseStyle_v1';
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function houseFrom(st, name) {
+  return { name, shifts: clone(st.settings.shifts), req: clone(st.settings.req), nightMaxDefault: st.settings.nightMaxDefault, savedAt: new Date().toISOString() };
+}
+function applyHouseTo(st, h) {
+  st.settings.shifts = clone(h.shifts); st.settings.req = clone(h.req);
+  if (h.nightMaxDefault != null) st.settings.nightMaxDefault = h.nightMaxDefault;
+  migrateReq(st.settings); st.settings.shifts.forEach(fillShift);
+}
+// 1回だけ：以前の標準だったA・B・C様式で使っている病棟があれば、それを院内様式として登録しておく
+function migrateRoot() {
+  if (root.houseChecked) return;
+  if (!root.house) {
+    const id = root.order.find(id => root.wards[id] && root.wards[id].settings.shifts.map(x => x.code).join(',') === 'A,B,C,公,有,K');
+    if (id) root.house = houseFrom(root.wards[id], '院内様式（A・B・C）');
+  }
+  root.houseChecked = true;
+}
 // ===== 複数病棟 =====
 // root = { wards: { id: 病棟ごとのデータ }, order: [id...], cur: 表示中の病棟id }
 const KEY_MULTI = 'nurseShiftTool_multi_v1';
@@ -1025,6 +1053,7 @@ function loadRoot() {
   }
   if (!root.wards[root.cur]) root.cur = root.order[0];
   for (const id of root.order) { state = root.wards[id]; migrateWard(); }
+  migrateRoot();
   state = root.wards[root.cur];
 }
 loadRoot();
@@ -1832,6 +1861,7 @@ $('bulkAdd').onclick = () => {
 /* ---- 設定 ---- */
 function renderSettings() {
   const st = state.settings;
+  renderHouse();
   $('sWard').value = st.ward || ''; $('sAdmin').value = st.adminName || ''; $('sMaxConsec').value = st.maxConsec; $('sOff').value = st.offDefault;
   $('sNightMax').value = st.nightMaxDefault; $('sSat').checked = !!st.satHoliday; $('sSubRow').checked = st.subRow !== false;
   document.querySelectorAll('input[name=sSatColor]').forEach(r => r.checked = r.value === (st.satColor === 'red' ? 'red' : 'blue')); $('sAttempts').value = st.attempts;
@@ -1916,15 +1946,57 @@ $('sSubRow').addEventListener('change', () => renderGrid());   // 氏名の2段�
 document.querySelectorAll('input[name=sSatColor]').forEach(r => r.onchange = () => { state.settings.satColor = r.value; save(); renderAll(); });
 bindSetting('sAttempts', 'attempts', e => Math.min(5000, Math.max(50, Number(e.value) || 400)));
 function applyPreset(t) {
-  if (!confirm(`${t === 'abc' ? 'A・B・C様式' : t + '交代'}の初期設定に置き換えます。勤務の種類と必要人数が変わります。よろしいですか？`)) return;
+  if (!confirm(`${t}交代の初期設定に置き換えます。勤務の種類と必要人数が変わります。よろしいですか？`)) return;
   state.settings.shifts = presetShifts(t); state.settings.req = presetReq(t); state.settings.shifts.forEach(fillShift);
 state.settings.shifts.forEach(x => { if (x.code === 'K' && x.name === 'その他（研修等）') x.name = '早番'; });   // K＝早番 8:00〜16:30
   state.settings.nightMaxDefault = t === 'abc' ? 12 : t === '3' ? 10 : 6;
   save(); renderSettings(); renderPalette();
 }
-$('presetAbc').onclick = () => applyPreset('abc');
 $('preset2').onclick = () => applyPreset('2');
 $('preset3').onclick = () => applyPreset('3');
+/* ---- 院内様式 ---- */
+function renderHouse() {
+  const h = root.house;
+  $('houseName').textContent = h ? h.name : '（まだ登録されていません）';
+  $('presetHouse').disabled = !h;
+  $('presetHouse').title = h ? `「${h.name}」：${h.shifts.map(s => s.code + '＝' + s.name).join('、')}` : '院内様式がまだ登録されていません。「今の設定を院内様式として登録」で登録できます';
+  $('houseExport').disabled = !h;
+}
+$('presetHouse').onclick = () => {
+  const h = root.house; if (!h) return;
+  if (!confirm(`院内様式「${h.name}」に置き換えます。勤務の種類と必要人数が変わります。よろしいですか？`)) return;
+  applyHouseTo(state, h); save(); renderSettings(); renderPalette();
+};
+$('houseSave').onclick = () => {
+  const name = prompt('院内様式の名前を入力してください（例：〇〇病院様式）', root.house ? root.house.name : '院内様式');
+  if (name == null) return;
+  if (root.house && !confirm(`登録済みの院内様式「${root.house.name}」を、今の「${wardName(state)}」の勤務の種類と必要人数で上書きします。よろしいですか？`)) return;
+  root.house = houseFrom(state, name.trim() || '院内様式'); save(); renderHouse();
+  toast('院内様式として登録しました');
+};
+$('houseExport').onclick = () => {
+  const h = root.house; if (!h) return;
+  download(new Blob([JSON.stringify(Object.assign({ type: HOUSE_TYPE }, h), null, 1)], { type: 'application/json' }), `院内様式_${h.name.replace(/[\\/:*?"<>|]/g, '_')}.json`);
+  toast('院内様式をファイルに書き出しました（ダウンロードフォルダ）');
+};
+$('houseImport').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const s = JSON.parse(rd.result);
+      if (s.type !== HOUSE_TYPE || !Array.isArray(s.shifts) || !s.shifts.length || !s.req) throw new Error('院内様式のファイルではありません（全体のバックアップは「データの保存・移行」の「バックアップを読み込み」から読み込んでください）');
+      const name = String(s.name || '院内様式');
+      if (root.house && !confirm(`登録済みの院内様式「${root.house.name}」を、読み込んだ「${name}」で置き換えます。よろしいですか？`)) return;
+      root.house = { name, shifts: s.shifts, req: s.req, nightMaxDefault: s.nightMaxDefault, savedAt: s.savedAt || new Date().toISOString() };
+      save(); renderHouse();
+      if (confirm(`院内様式「${name}」を登録しました。今の病棟「${wardName(state)}」にも適用しますか？（勤務の種類と必要人数が置き換わります）`)) {
+        applyHouseTo(state, root.house); save(); renderSettings(); renderPalette();
+      }
+    } catch (err) { alert('読み込めませんでした: ' + err.message); }
+  };
+  rd.readAsText(f); e.target.value = '';
+};
 $('addShift').onclick = () => {
   let code = '研'; let n = 1; while (state.settings.shifts.some(s => s.code === code)) code = '他' + (n++);
   state.settings.shifts.push({ code, name: code === '研' ? '研修' : '新しい勤務', color: '#ffffff', fg: '#222222', hours: 0, agg: '', kind: 'leave', night: false, next: '', forbid: '', auto: false });
@@ -1950,6 +2022,7 @@ $('importJson').onchange = e => {
       if (s.wards && s.order) {            // 全病棟のバックアップ
         if (!confirm(`全病棟（${s.order.length}病棟）のバックアップです。今のデータをすべて置き換えます。よろしいですか？`)) return;
         root = s; for (const id of root.order) { state = root.wards[id]; migrateWard(); }
+        migrateRoot();
         if (!root.wards[root.cur]) root.cur = root.order[0];
         switchWard(root.cur); alert('読み込みました');
       } else if (s.settings && s.staff) {   // 1病棟分（以前の形式）
