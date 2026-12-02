@@ -353,9 +353,9 @@
   </div>
   <div class="card">
     <h2>まとめて登録（Excelから名前をコピーして貼り付け）</h2>
-    <div class="muted" style="margin-bottom:8px">1行に1人ずつ名前を貼り付けます。名前の右の列に「<b>有</b>」「<b>無</b>」（または「日勤のみ」「夜専」など）や職種があれば、その人ごとに読み取ります。Excelで「氏名｜夜勤」の2列をまとめてコピーして貼り付けてください。書いていない人には、右で選んだ内容が入ります。</div>
+    <div class="muted" style="margin-bottom:8px">1行に1人ずつ名前を貼り付けます。名前の右の列に「<b>有</b>」「<b>無</b>」（または「日勤のみ」「夜専」など）、職種、<b>夜勤上限の回数</b>（数字）があれば、その人ごとに読み取ります。Excelで「氏名｜夜勤｜夜勤上限」の列をまとめてコピーして貼り付けてください。書いていない人には、右で選んだ内容が入ります。</div>
     <div class="row" style="align-items:flex-start">
-      <textarea id="bulkNames" rows="8" cols="34" placeholder="例）&#10;山田 花子	有&#10;佐藤 一郎	無&#10;鈴木 由美	夜専&#10;田中 和子"></textarea>
+      <textarea id="bulkNames" rows="8" cols="34" placeholder="例）&#10;山田 花子	有	4&#10;佐藤 一郎	無&#10;鈴木 由美	夜専	10&#10;田中 和子"></textarea>
       <div>
         <div class="row"><label>職種 <select id="bulkJob"></select></label></div>
         <div class="row" style="margin-top:6px"><label>夜勤の有無 <select id="bulkNt"></select></label></div>
@@ -376,7 +376,7 @@
       <tr><th>作成者（管理者）の名前</th><td><input id="sAdmin" style="width:160px" placeholder="例：〇〇師長"> <span class="muted">確定や変更の履歴に記録されます</span></td></tr>
       <tr><th>連続勤務の上限（日）</th><td><input type="number" id="sMaxConsec" min="1" max="14"> <span class="muted">夜勤・明けも勤務日として数えます</span></td></tr>
       <tr><th>公休数の既定値</th><td><input type="number" id="sOff" min="0" max="31" placeholder="自動"> <span class="muted" id="sOffAuto"></span></td></tr>
-      <tr><th>夜勤回数上限の既定値</th><td><input type="number" id="sNightMax" min="0" max="31"></td></tr>
+      <tr><th>夜勤回数上限の既定値</th><td><input type="number" id="sNightMax" min="0" max="31"> <span class="muted">全員共通の回数です。<b>人ごとに変える</b>ときは、職員タブの「夜勤上限」欄にその人の回数を入れます（空欄の人だけこの既定値になります）。準夜→深夜のように翌日に続けて入る夜勤は、あわせて<b>1回</b>と数えます。</span></td></tr>
       <tr><th>土曜日の色</th><td>
         <label><input type="radio" name="sSatColor" value="blue"> <span style="color:#1f5fd0;font-weight:bold">青</span></label>
         <label style="margin-left:12px"><input type="radio" name="sSatColor" value="red"> <span style="color:#d02020;font-weight:bold">赤</span></label>
@@ -760,16 +760,22 @@ function generateOnce(ctx, rnd) {
     let c = 0; for (let j = L - 1; j >= 0; j--) { const s = S[prev[j]]; if (s && s.kind === 'work') c++; else break; }
     CON[p.id] = c; NC[p.id] = 0; OFF[p.id] = 0; SC[p.id] = {}; LASTN[p.id] = -99; PL[p.id] = prev[L - 1] || '';
     for (let j = L - 1; j >= 0; j--) { const s = S[prev[j]]; if (s && s.night) { LASTN[p.id] = j - L; break; } }
-    for (const code of row) { if (!code) continue; const s = S[code]; if (s && s.night) NC[p.id]++; if (code === offCode) OFF[p.id]++; SC[p.id][code] = (SC[p.id][code] || 0) + 1; }
+    row.forEach((code, j) => { if (!code) return; NC[p.id] += nightCountAt(S, code, j > 0 ? row[j - 1] : prev[L - 1]); if (code === offCode) OFF[p.id]++; SC[p.id][code] = (SC[p.id][code] || 0) + 1; });
   }
   const empties = (row, d) => { let e = 0; for (let i = d; i < N; i++) if (row[i] === '') e++; return e; };
   function can(p, d, code) {
     const sh = S[code], row = G[p.id];
-    if (sh.night) { if (!p.night) return false; if (NC[p.id] >= ctx.nightMax(p)) return false; }
+    const ch = CH[code];
+    if (sh.night) {
+      if (!p.night) return false;
+      // 準夜→深夜のように続けて入る夜勤は1回と数え、その人の夜勤上限を超えないようにする
+      let add = 0; for (let i = 0; i < ch.length; i++) { const di = d + i; if (di >= N) break; if (row[di] === '') add += nightCountAt(S, ch[i], i > 0 ? ch[i - 1] : (d > 0 ? row[d - 1] : PL[p.id])); }
+      if (NC[p.id] + add > ctx.nightMax(p)) return false;
+    }
     else if (sh.kind === 'work' && isNightOnly(p)) return false;      // 夜専は夜勤以外を入れない
     const pc = d > 0 ? row[d - 1] : PL[p.id];
     if (pc && S[pc] && S[pc].forbidList.includes(code)) return false;
-    const ch = CH[code]; let eW = 0, eO = 0;
+    let eW = 0, eO = 0;
     for (let i = 1; i < ch.length; i++) {
       const di = d + i; if (di >= N) break;
       const v = row[di];
@@ -790,7 +796,7 @@ function generateOnce(ctx, rnd) {
     const row = G[p.id], ch = CH[code] || [code];
     for (let i = 0; i < ch.length; i++) {
       const di = d + i; if (di >= N) break;
-      if (row[di] === '') { row[di] = ch[i]; const s = S[ch[i]]; if (s && s.night) NC[p.id]++; if (ch[i] === offCode) OFF[p.id]++; SC[p.id][ch[i]] = (SC[p.id][ch[i]] || 0) + 1; }
+      if (row[di] === '') { row[di] = ch[i]; NC[p.id] += nightCountAt(S, ch[i], di > 0 ? row[di - 1] : PL[p.id]); if (ch[i] === offCode) OFF[p.id]++; SC[p.id][ch[i]] = (SC[p.id][ch[i]] || 0) + 1; }
     }
     if (S[code] && S[code].night) LASTN[p.id] = d;
   }
@@ -868,6 +874,18 @@ function chainTargets(ctx) {
   for (const s of ctx.shifts) if (s.next && ctx.S[s.next] && ctx.S[s.next].kind === 'work' && !ctx.S[s.next].auto) t.add(s.next);
   return (ctx._tg = t);
 }
+// 夜勤の回数の数え方：準夜→深夜のように「翌日に必ず続く夜勤」は前の夜勤とあわせて1回と数える
+// （例：B準夜の翌日のC深夜は数えない。Cだけを単独で入れた日は1回）
+function nightCountAt(S, c, pc) {
+  const s = S[c]; if (!s || !s.night) return 0;
+  const ps = pc ? S[pc] : null;
+  return (ps && ps.night && ps.next === c) ? 0 : 1;
+}
+// 他の夜勤の「翌日に続く夜勤」になっている記号（C深夜など）
+function contNightCodes(shifts) {
+  const S = {}; shifts.forEach(s => S[s.code] = s);
+  return new Set(shifts.filter(s => s.night && s.next && S[s.next] && S[s.next].night).map(s => s.next));
+}
 function chains(ctx) {
   if (ctx._ch) return ctx._ch;
   const CH = {};
@@ -917,7 +935,7 @@ function evaluate(ctx, G, fast) {
       cnt[c] = (cnt[c] || 0) + 1;
       if (!s) { score += 200; R && R.push({ lv: 'warn', pid: p.id, d, msg: `${p.name}：${d + 1}日「${c}」は設定にない記号です` }); }
       if (c === offCode) { off++; if (days[d].weekend) hoff++; }
-      if (s && s.night) nights++;
+      nights += nightCountAt(S, c, i > 0 ? full[i - 1] : '');
     }
     const t = ctx.offTarget(p), nm = ctx.nightMax(p);
     let hours = 0; const agg = {};
@@ -933,13 +951,13 @@ function evaluate(ctx, G, fast) {
   }
   if (R) for (const job of ctx.jobs) {                 // そもそも人数が足りるかの目安
     if (!ctx.members[job].length) continue;
-    let need = 0; for (let d = 0; d < N; d++) for (const s of ctx.shifts) if (s.night) need += ctx.reqOf(job, s.code, days[d].hol);
+    const CONT = contNightCodes(ctx.shifts);   // 準夜に続く深夜は、準夜とあわせて1回
+    let need = 0; for (let d = 0; d < N; d++) for (const s of ctx.shifts) if (s.night && !CONT.has(s.code)) need += ctx.reqOf(job, s.code, days[d].hol);
     const cap = ctx.members[job].filter(p => p.night).reduce((a, p) => a + ctx.nightMax(p), 0);
     if (need > cap) R.unshift({ lv: 'err', job, msg: `【人数の目安】${job}：今月の夜勤は延べ ${need}回必要ですが、夜勤できる人の上限の合計は ${cap}回です。夜勤上限か夜勤できる人数を増やしてください。` });
     if (job === RN_GROUP) {
-      // 準夜→深夜のように続けて入る夜勤も、夜勤の回数に数える
-      const CHN = chains(ctx), nOf = c => (CHN[c] || [c]).filter(x => S[x] && S[x].night).length;
-      let rnN = 0; for (let d = 0; d < N; d++) for (const s of ctx.shifts) if (s.night && s.auto) rnN += ctx.rnNeed(s.code, days[d].hol) * nOf(s.code);
+      // 準夜→深夜のように続けて入る夜勤は、あわせて1回と数える
+      let rnN = 0; for (let d = 0; d < N; d++) for (const s of ctx.shifts) if (s.night && s.auto && !CONT.has(s.code)) rnN += ctx.rnNeed(s.code, days[d].hol);
       const rnCap = ctx.members[job].filter(p => p.job === RN_JOB && p.night).reduce((a, p) => a + ctx.nightMax(p), 0);
       if (rnN > rnCap) R.unshift({ lv: 'err', job, msg: `【人数の目安】夜勤には毎回看護師が${RN_MIN}名以上必要で、今月は延べ ${rnN}回ですが、夜勤できる看護師の上限の合計は ${rnCap}回です。看護師の夜勤上限か夜勤できる看護師を増やしてください。` });
     }
@@ -1031,7 +1049,7 @@ function sampleStaff() {
 function defaultState() {
   const st = {
     settings: { ward: '', shifts: presetShifts('2'), req: presetReq('2'), maxConsec: 5, offDefault: '', nightMaxDefault: 6, satHoliday: true, attempts: 400, subRow: true },
-    staff: sampleStaff(), months: {}, cur: nextYm(), brush: '__sel', wishBrush: '__pick', pickerIntro: true, abcLayout: true, fgV2: true
+    staff: sampleStaff(), months: {}, cur: nextYm(), brush: '__sel', wishBrush: '__pick', pickerIntro: true, abcLayout: true, fgV2: true, nightCnt1: true
   };
   st.settings.shifts.forEach(fillShift);   // 時間・集計の列・文字色を補う
   if (root && root.house) applyHouseTo(st, root.house);   // 院内様式が登録されていれば、それで始める
@@ -1060,6 +1078,11 @@ function migrateWard() {
   }
   state.settings.shifts.forEach(x => { if (x.code === 'K' && x.name === 'その他（研修等）') x.name = '早番'; });   // K＝早番 8:00〜16:30
   if (!state.pickerIntro) { state.brush = '__sel'; state.wishBrush = '__pick'; state.pickerIntro = true; }
+  // 夜勤の数え方を「準夜→深夜で1回」に変えたので、既定の上限 12（＝2回×6組）を 6 に（1回だけ。人ごとの上限はそのまま）
+  if (!state.nightCnt1) {
+    if (Number(state.settings.nightMaxDefault) === 12 && contNightCodes(state.settings.shifts).size) state.settings.nightMaxDefault = 6;
+    state.nightCnt1 = true;
+  }
 }
 // ===== 院内様式（病院ごとの勤務の種類・必要人数を登録して呼び出す。全病棟で共通、root.house に保存） =====
 const HOUSE_TYPE = 'nurseShiftTool_houseStyle_v1';
@@ -1074,6 +1097,11 @@ function applyHouseTo(st, h) {
 }
 // 1回だけ：以前の標準だったA・B・C様式で使っている病棟があれば、それを院内様式として登録しておく
 function migrateRoot() {
+  // 夜勤の数え方を「準夜→深夜で1回」に変えたので、院内様式の既定の上限 12（＝2回×6組）を 6 に（1回だけ）
+  if (!root.nightCnt1) {
+    if (root.house && Number(root.house.nightMaxDefault) === 12 && contNightCodes(root.house.shifts || []).size) root.house.nightMaxDefault = 6;
+    root.nightCnt1 = true;
+  }
   if (root.houseChecked) return;
   if (!root.house) {
     const id = root.order.find(id => root.wards[id] && root.wards[id].settings.shifts.map(x => x.code).join(',') === 'A,B,C,公,有,K');
@@ -1855,7 +1883,7 @@ $('btnPrint').onclick = () => { preparePrint(); window.print(); };
 /* ---- 職員 ---- */
 function renderStaff() {
   const nmDef = state.settings.nightMaxDefault;
-  let h = '<table class="t"><tr><th>順</th><th>氏名</th><th>職種</th><th>夜勤の有無</th><th>夜勤可</th><th>夜勤上限</th><th>公休数</th><th>メモ</th><th></th></tr>';
+  let h = '<table class="t"><tr><th>順</th><th>氏名</th><th>職種</th><th>夜勤の有無</th><th>夜勤可</th><th title="この人だけの夜勤回数の上限。空欄なら設定タブの既定値">夜勤上限<br><span style="font-weight:normal;font-size:11px">（人ごと・空欄＝既定）</span></th><th>公休数</th><th>メモ</th><th></th></tr>';
   state.staff.forEach((p, i) => {
     h += `<tr data-i="${i}">
       <td><button class="b" data-act="up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="b" data-act="down" ${i === state.staff.length - 1 ? 'disabled' : ''}>↓</button></td>
@@ -1863,7 +1891,7 @@ function renderStaff() {
       <td><select data-f="job">${JOBS.map(j => `<option ${j === p.job ? 'selected' : ''}>${j}</option>`).join('')}</select></td>
       <td><select data-f="nightType" style="${ntRed(ntOf(p)) ? 'color:#d02020;font-weight:bold' : ''}">${NIGHT_TYPES.map(t => `<option ${t === ntOf(p) ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td style="text-align:center"><input type="checkbox" data-f="night" ${p.night ? 'checked' : ''} ${['有', '無', '夜専'].includes(ntOf(p)) ? 'disabled title="夜勤の有無で決まります"' : ''}></td>
-      <td><input type="number" data-f="nightMax" value="${esc(p.nightMax)}" placeholder="${esc(isNightOnly(p) ? '自動' : nmDef)}" min="0"></td>
+      <td><input type="number" data-f="nightMax" value="${esc(p.nightMax)}" placeholder="${esc(isNightOnly(p) ? '自動' : '既定' + nmDef)}" min="0" style="width:72px${p.nightMax !== '' && p.nightMax != null ? ';font-weight:bold;background:#fff7d6' : ''}"></td>
       <td><input type="number" data-f="off" value="${esc(p.off)}" placeholder="既定" min="0"></td>
       <td><input data-f="memo" value="${esc(p.memo || '')}" style="width:160px"></td>
       <td><button class="b d" data-act="del">削除</button></td></tr>`;
@@ -1878,6 +1906,7 @@ function renderStaff() {
     tr.querySelectorAll('[data-f]').forEach(inp => inp.onchange = () => {
       const f = inp.dataset.f; p[f] = inp.type === 'checkbox' ? inp.checked : inp.value;
       if (f === 'nightType') { if (p.nightType === '有' || p.nightType === '夜専') p.night = true; if (p.nightType === '無') p.night = false; save(); renderStaff(); return; }
+      if (f === 'nightMax') { p.nightMax = inp.value === '' ? '' : String(Math.max(0, Math.floor(Number(inp.value)) || 0)); save(); renderStaff(); renderGrid(); return; }
       save();
     });
     tr.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
@@ -1924,20 +1953,21 @@ $('bulkAdd').onclick = () => {
   if (!rows.length) return;
   const defJob = $('bulkJob').value, defNt = $('bulkNt').value;
   const people = rows.map(c => {
-    let job = defJob, nt = defNt, unknown = [];
+    let job = defJob, nt = defNt, nightMax = '', unknown = [];
     c.slice(1).filter(Boolean).forEach(v => {
-      const k = v.replace(/\s/g, '');
-      if (JOBS.includes(k)) job = k; else if (k === '補助者') job = '看護補助者';
+      const k = v.replace(/\s/g, '').replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/回$/, '');
+      if (/^\d{1,2}$/.test(k)) nightMax = k;   // 数字は夜勤上限
+      else if (JOBS.includes(k)) job = k; else if (k === '補助者') job = '看護補助者';
       else if (NT_ALIAS[k]) nt = NT_ALIAS[k]; else unknown.push(v);
     });
     const night = nt === '有' || nt === '夜専' ? true : nt === '無' ? false : $('bulkNight').checked;
-    return { name: c[0], job, nt, night, memo: unknown.join(' ') };
+    return { name: c[0], job, nt, night, nightMax, memo: unknown.join(' ') };
   });
   const replace = $('bulkReplaceRow').style.display !== 'none' && $('bulkReplace').checked;
   const nSample = replace ? state.staff.filter(isSampleStaff).length : 0;
   if (replace && !confirm(`サンプル職員 ${nSample}名を削除して、${people.length}名を登録します。よろしいですか？`)) return;
   if (replace) removeSampleStaff();
-  people.forEach(q => { addStaff(q.job, q.name, q.night, q.nt); if (q.memo) state.staff[state.staff.length - 1].memo = q.memo; });
+  people.forEach(q => { addStaff(q.job, q.name, q.night, q.nt); const p = state.staff[state.staff.length - 1]; if (q.memo) p.memo = q.memo; if (q.nightMax !== '') p.nightMax = q.nightMax; });
   $('bulkNames').value = ''; save(); renderStaff(); renderGrid();
   const cnt = {}; people.forEach(q => cnt[q.nt] = (cnt[q.nt] || 0) + 1);
   alert(`${people.length}名を追加しました` + (nSample ? `（サンプル職員 ${nSample}名は削除しました）` : '') + '\n夜勤の有無：' + Object.entries(cnt).map(([k, v]) => `${k} ${v}名`).join('、') + '\n違う人は、職員一覧の「夜勤の有無」で直せます。');
@@ -2034,7 +2064,7 @@ function applyPreset(t) {
   if (!confirm(`${t}交代の初期設定に置き換えます。勤務の種類と必要人数が変わります。よろしいですか？`)) return;
   state.settings.shifts = presetShifts(t); state.settings.req = presetReq(t); state.settings.shifts.forEach(fillShift);
 state.settings.shifts.forEach(x => { if (x.code === 'K' && x.name === 'その他（研修等）') x.name = '早番'; });   // K＝早番 8:00〜16:30
-  state.settings.nightMaxDefault = t === 'abc' ? 12 : t === '3' ? 10 : 6;
+  state.settings.nightMaxDefault = t === 'abc' ? 6 : t === '3' ? 10 : 6;   // A・B・Cは準夜→深夜で1回
   save(); renderSettings(); renderPalette();
 }
 $('preset2').onclick = () => applyPreset('2');
