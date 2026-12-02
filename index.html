@@ -421,7 +421,28 @@
   </div>
   <div class="card">
     <h2>データの保存・移行</h2>
-    <div class="muted" style="margin-bottom:8px">データは入力するたびに自動で保存され、画面上の「💾 保存」（Ctrl+S）でも保存できます。保存先はこのパソコンのブラウザの中です。別のパソコンへ移す時やバックアップには「ファイルにも保存」（＝バックアップを書き出し）を使い、戻す時は「バックアップを読み込み」を使ってください。</div>
+    <div class="muted" style="margin-bottom:8px">データは入力するたびに自動で保存されます（保存先はこのパソコンのブラウザの中）。別のパソコンでは、そのままでは見えません。</div>
+    <div style="border:1px solid var(--bd);border-radius:6px;padding:8px 12px;margin-bottom:10px;background:#fafbfc">
+      <b>USBメモリで別のパソコンへ移して続きをする</b>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">
+        <div style="flex:1;min-width:240px"><b>① 今のパソコンで（作業の終わりに）</b>
+          <ol style="margin:4px 0;padding-left:20px">
+            <li>USBメモリを挿す</li>
+            <li>下の「<b>バックアップを書き出し（ファイルにも保存）</b>」を押す</li>
+            <li>保存先を選ぶ画面で <b>USBメモリ</b> を選んで「保存」<br><span class="muted">（画面が出ないブラウザでは「ダウンロード」フォルダに保存されるので、USBへコピー）</span></li>
+          </ol>
+        </div>
+        <div style="flex:1;min-width:240px"><b>② 別のパソコンで</b>
+          <ol style="margin:4px 0;padding-left:20px">
+            <li>このアプリを開く（Chrome か Edge）<br><span class="muted">・<b>URL</b>で開く：お気に入りの同じURLを開く<br>・<b>ファイル</b>で開く（インターネットなしでも可）：USBなどにコピーした <b>index.html</b> をダブルクリック</span></li>
+            <li>USBメモリを挿す</li>
+            <li>設定タブの「<b>バックアップを読み込み</b>」を押し、USBの <b>いちばん新しい日付</b> のファイル（勤務表データ_全病棟_日付_時刻.json）を選ぶ</li>
+          </ol>
+        </div>
+      </div>
+      <div class="muted" style="margin-top:4px">⚠ 読み込むと、そのパソコンのデータは<b>全部置き換わります</b>。2台で交互に使うときは、作業を終えるたびに①でUSBへ保存し、次のパソコンで②を行ってください。</div>
+      <div class="muted" style="margin-top:4px">⚠ <b>URLで開いたアプリ</b>と<b>ファイル（index.html）で開いたアプリ</b>は、同じパソコンでもデータが別々に保存されます。URL版とファイル版を切り替えるときも、①で保存 → ②で読み込み をしてください。</div>
+    </div>
     <div class="row">
       <button class="b" id="exportJson">バックアップを書き出し（ファイルにも保存）</button>
       <label class="b" style="display:inline-block">バックアップを読み込み<input type="file" id="importJson" accept=".json" style="display:none"></label>
@@ -477,7 +498,26 @@
     <h2>保存</h2>
     <ul>
       <li>入力や自動作成をするたびに自動で保存されます。画面右上の「<b>💾 保存</b>」（または Ctrl+S）を押しても保存できます。最後に保存した時刻がボタンの横に出ます。</li>
-      <li>保存先はこのパソコンのブラウザの中です。ブラウザの履歴やデータを消去すると消えてしまうため、ときどき「<b>ファイルにも保存</b>」でファイルに書き出しておくと安心です。別のパソコンで続きをするときも、このファイルを設定タブの「バックアップを読み込み」で読み込みます。</li>
+      <li>保存先はこのパソコンのブラウザの中です。ブラウザの履歴やデータを消去すると消えてしまうため、ときどき「<b>ファイルにも保存</b>」でファイルに書き出しておくと安心です。</li>
+      <li>「ファイルにも保存」で作られるファイル（.json）は、アプリに読み込み直すためのデータです。開いて見るものではありません。勤務表を見る・配るときは「<b>Excelに出力</b>」か「<b>印刷</b>」を使います。</li>
+    </ul>
+    <h2>別のパソコンで続きをする（USBメモリ）</h2>
+    <ol>
+      <li><b>今のパソコン</b>：USBメモリを挿して「<b>ファイルにも保存</b>」を押す → 保存先を選ぶ画面で <b>USBメモリ</b> を選んで保存。<br>（保存先を選ぶ画面が出ない場合は「ダウンロード」フォルダに保存されるので、エクスプローラーでUSBへコピーします）</li>
+      <li><b>別のパソコン</b>：このアプリを開く。開き方は2通りあります。
+        <ul>
+          <li><b>URLで開く</b>：いつもの同じURLを Chrome か Edge で開く（お気に入りに入れておくと便利）。</li>
+          <li><b>ファイルで開く</b>：アプリのファイル <b>index.html</b> もUSBにコピーしておき、別のパソコンでダブルクリック（Chrome か Edge で開く）。インターネットにつながっていないパソコンでも使えます。</li>
+        </ul>
+      </li>
+      <li>設定タブ →「<b>バックアップを読み込み</b>」→ USBの<b>いちばん新しい日付</b>のファイルを選ぶ。前回の続きから作業できます。</li>
+      <li>作業が終わったら、そのパソコンで再び「ファイルにも保存」→ USBへ。元のパソコンに戻ったら、また「バックアップを読み込み」。</li>
+    </ol>
+    <ul>
+      <li>読み込むと、そのパソコンにあったデータは<b>全部置き換わります</b>。2台で同時に入力した内容を合わせることはできないので、必ず交互に使ってください。</li>
+      <li><b>URLで開いたアプリ</b>と<b>ファイルで開いたアプリ</b>は、同じパソコンでもデータが別々です（URLで入力した内容は、ファイル版を開いても出てきません）。切り替えるときも「ファイルにも保存」→「バックアップを読み込み」で移してください。</li>
+      <li>ファイル版の index.html は、アプリを更新したら新しいものにコピーし直してください（古いままだと新しい機能が使えません）。</li>
+      <li>USBメモリには職員の名前と勤務が入っています。なくさないように注意し、職場の決まりに従って扱ってください。</li>
     </ul>
     <h2>作成用と提出用</h2>
     <ul>
@@ -1976,7 +2016,7 @@ $('houseSave').onclick = () => {
 };
 $('houseExport').onclick = () => {
   const h = root.house; if (!h) return;
-  download(new Blob([JSON.stringify(Object.assign({ type: HOUSE_TYPE }, h), null, 1)], { type: 'application/json' }), `院内様式_${h.name.replace(/[\\/:*?"<>|]/g, '_')}.json`);
+  download(new Blob(['﻿' + JSON.stringify(Object.assign({ type: HOUSE_TYPE }, h), null, 1)], { type: 'application/json' }), `院内様式_${h.name.replace(/[\\/:*?"<>|]/g, '_')}.json`);
   toast('院内様式をファイルに書き出しました（ダウンロードフォルダ）');
 };
 $('houseImport').onchange = e => {
@@ -2002,11 +2042,24 @@ $('addShift').onclick = () => {
   state.settings.shifts.push({ code, name: code === '研' ? '研修' : '新しい勤務', color: '#ffffff', fg: '#222222', hours: 0, agg: '', kind: 'leave', night: false, next: '', forbid: '', auto: false });
   save(); renderSettings(); renderPalette();
 };
-function saveToFile() {
+async function saveToFile() {
   const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-  download(new Blob([JSON.stringify(root, null, 1)], { type: 'application/json' }), `勤務表データ_全病棟_${stamp}.json`);
+  const blob = new Blob(['﻿' + JSON.stringify(root, null, 1)], { type: 'application/json' });
+  const name = `勤務表データ_全病棟_${stamp}.json`;
+  let where = 'ダウンロードフォルダ';
+  if (window.showSaveFilePicker) {
+    // Chrome / Edge: 保存先（USBメモリなど）を選べる
+    try {
+      const fh = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: '勤務表データ', accept: { 'application/json': ['.json'] } }] });
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      where = '選んだ場所';
+    } catch (e) {
+      if (e.name === 'AbortError') return;   // キャンセル
+      console.error(e); download(blob, name);
+    }
+  } else download(blob, name);
   state.lastFileSave = d.toISOString(); save();
-  toast('ファイルに保存しました（ダウンロードフォルダ）');
+  toast(`ファイルに保存しました（${where}）。別のパソコンでは設定タブの「バックアップを読み込み」で読み込んでください`);
 }
 $('exportJson').onclick = saveToFile;
 $('btnSaveFile').onclick = saveToFile;
