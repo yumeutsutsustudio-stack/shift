@@ -348,15 +348,19 @@
       <button class="b" id="addNs">＋ 看護師を追加</button>
       <button class="b" id="addJun">＋ 准看護師を追加</button>
       <button class="b" id="addAide">＋ 看護補助者を追加</button>
+      <button class="b d" id="delSample" style="display:none">サンプル職員をまとめて削除</button>
     </div>
   </div>
   <div class="card">
     <h2>まとめて登録（Excelから名前をコピーして貼り付け）</h2>
+    <div class="muted" style="margin-bottom:8px">1行に1人ずつ名前を貼り付けます。名前の右の列に「<b>有</b>」「<b>無</b>」（または「日勤のみ」「夜専」など）や職種があれば、その人ごとに読み取ります。Excelで「氏名｜夜勤」の2列をまとめてコピーして貼り付けてください。書いていない人には、右で選んだ内容が入ります。</div>
     <div class="row" style="align-items:flex-start">
-      <textarea id="bulkNames" rows="6" cols="30" placeholder="1行に1人ずつ名前"></textarea>
+      <textarea id="bulkNames" rows="8" cols="34" placeholder="例）&#10;山田 花子	有&#10;佐藤 一郎	無&#10;鈴木 由美	夜専&#10;田中 和子"></textarea>
       <div>
         <div class="row"><label>職種 <select id="bulkJob"></select></label></div>
-        <div class="row" style="margin-top:6px"><label><input type="checkbox" id="bulkNight" checked> 夜勤可</label></div>
+        <div class="row" style="margin-top:6px"><label>夜勤の有無 <select id="bulkNt"></select></label></div>
+        <div class="row" id="bulkNightRow" style="margin-top:6px;display:none"><label><input type="checkbox" id="bulkNight"> 夜勤可</label></div>
+        <div class="row" id="bulkReplaceRow" style="margin-top:6px;display:none"><label><input type="checkbox" id="bulkReplace" checked> <span id="bulkReplaceLabel"></span></label></div>
         <div class="row" style="margin-top:6px"><button class="b" id="bulkAdd">追加する</button></div>
       </div>
     </div>
@@ -457,7 +461,7 @@
     <h2>使い方（はじめての方へ）</h2>
     <ol>
       <li><b>設定</b>タブ：最初は2交代（日＝日勤、夜＝夜勤→翌日明、明＝夜勤明け→翌日休、休＝公休、有＝有休）になっています。必要なら3交代も選べます。勤務の記号・名称・時間は病院の表記に合わせて変えられ、整えた設定を「<b>院内様式</b>」として登録しておけば、いつでもボタンひとつで呼び出せます（ファイルに書き出して別のパソコンでも使えます）。平日・休日の必要人数（看護職員＝看護師と准看護師の合計、看護補助者）を入れます。看護職員の日勤・夜勤には看護師が必ず1名以上入ります。</li>
-      <li><b>職員</b>タブ：職員を登録します（最初はサンプルが入っています）。Excelの名簿から名前をコピーして「まとめて登録」に貼り付けると早いです。夜勤ができない人は「夜勤可」のチェックを外します。</li>
+      <li><b>職員</b>タブ：職員を登録します（最初はサンプルが入っています）。Excelの名簿から名前をコピーして「まとめて登録」に貼り付けると早いです。名前の右の列に「有」「無」（日勤のみ）「夜専」を入れて2列まとめて貼り付ければ、人ごとに夜勤の有無が入ります。サンプル職員（看護師01〜・補助者01〜）は、登録するときにまとめて入れ替えられます。</li>
       <li><b>勤務表</b>タブ：画面上の「対象」で年と月を選びます（◀ ▶ で前後の月へ移動）。</li>
       <li>希望休・研修・決まっている夜勤などを先に入れます。記号（休・有・夜など）を選んで、セルをクリック（ドラッグで連続入力）。入れたセルは<b>固定</b>になります。</li>
       <li>「<b>▶ 自動作成</b>」を押すと、固定セル以外が自動で埋まります。気に入らなければ何度でも押し直せます。</li>
@@ -1865,6 +1869,7 @@ function renderStaff() {
       <td><button class="b d" data-act="del">削除</button></td></tr>`;
   });
   $('staffTable').innerHTML = h + '</table>';
+  updateSampleUi();
   // 赤字にする種類
   $('ntRedBox').innerHTML = '<b>勤務表で赤字にする「夜勤の有無」：</b>' + NIGHT_TYPES.map(t => `<label style="margin-left:10px;white-space:nowrap"><input type="checkbox" data-nt="${t}" ${ntRed(t) ? 'checked' : ''}> <span style="${ntRed(t) ? 'color:#d02020;font-weight:bold' : ''}">${t}</span></label>`).join('');
   $('ntRedBox').querySelectorAll('[data-nt]').forEach(cb => cb.onchange = () => { state.settings.ntRed = state.settings.ntRed || {}; state.settings.ntRed[cb.dataset.nt] = cb.checked; save(); renderStaff(); renderGrid(); });
@@ -1884,18 +1889,58 @@ function renderStaff() {
     });
   });
 }
-function addStaff(job, name, night) {
-  state.staff.push({ id: uid(), name: name || (JOB_SHORT[job] || job) + (state.staff.filter(p => p.job === job).length + 1), job, night: night !== false, nightMax: '', off: '', memo: '' });
+function addStaff(job, name, night, nightType) {
+  const p = { id: uid(), name: name || (JOB_SHORT[job] || job) + (state.staff.filter(p => p.job === job).length + 1), job, night: night !== false, nightMax: '', off: '', memo: '' };
+  if (nightType) p.nightType = nightType;
+  state.staff.push(p);
 }
+// 最初に入っているサンプル職員（看護師01〜、補助者01〜 など、名前が「職種＋番号」のまま）
+function isSampleStaff(p) { return /^(看護師|准看護師|補助者|看護補助者)\d+$/.test(String(p.name || '').trim()); }
+function updateSampleUi() {
+  const n = state.staff.filter(isSampleStaff).length;
+  $('delSample').style.display = n ? '' : 'none';
+  $('delSample').textContent = `サンプル職員（${n}名）をまとめて削除`;
+  $('bulkReplaceRow').style.display = n ? '' : 'none';
+  $('bulkReplaceLabel').textContent = `サンプル職員（看護師01〜・補助者01〜 の${n}名）を消して入れ替える`;
+}
+function removeSampleStaff() { state.staff = state.staff.filter(p => !isSampleStaff(p)); }
+$('delSample').onclick = () => {
+  const n = state.staff.filter(isSampleStaff).length; if (!n) return;
+  if (!confirm(`名前が「看護師01」「補助者01」のままのサンプル職員 ${n}名を削除しますか？`)) return;
+  removeSampleStaff(); save(); renderStaff(); renderGrid();
+};
+// まとめて登録で、名前の右の列から読み取る「夜勤の有無」
+const NT_ALIAS = { '有': '有', 'あり': '有', '夜勤あり': '有', '夜勤可': '有', '可': '有', '○': '有', '〇': '有', '夜勤': '有',
+  '無': '無', 'なし': '無', '夜勤なし': '無', '日勤のみ': '無', '日勤': '無', '不可': '無', '夜勤不可': '無', '×': '無', '✕': '無',
+  '夜専': '夜専', '夜勤専従': '夜専', '応援ナース': '応援ナース', '応援': '応援ナース', 'パート': 'パート', '派遣': '派遣' };
+$('bulkNt').innerHTML = NIGHT_TYPES.map(t => `<option value="${t}">${t === '有' ? '有（夜勤あり）' : t === '無' ? '無（日勤のみ）' : t === '夜専' ? '夜専（夜勤専従）' : t}</option>`).join('');
+$('bulkNt').onchange = () => { $('bulkNightRow').style.display = ['有', '無', '夜専'].includes($('bulkNt').value) ? 'none' : ''; };
 $('addNs').onclick = () => { addStaff('看護師'); save(); renderStaff(); };
 $('addJun').onclick = () => { addStaff('准看護師'); save(); renderStaff(); };
 $('addAide').onclick = () => { addStaff('看護補助者'); save(); renderStaff(); };
 $('bulkJob').innerHTML = JOBS.map(j => `<option>${j}</option>`).join('');
 $('bulkAdd').onclick = () => {
-  const names = $('bulkNames').value.split(/\r?\n/).map(s => s.split('\t')[0].trim()).filter(Boolean);
-  if (!names.length) return;
-  names.forEach(n => addStaff($('bulkJob').value, n, $('bulkNight').checked));
-  $('bulkNames').value = ''; save(); renderStaff(); alert(names.length + '名を追加しました');
+  const rows = $('bulkNames').value.split(/\r?\n/).map(s => s.split(/\t|,|，/).map(c => c.trim())).filter(c => c[0]);
+  if (!rows.length) return;
+  const defJob = $('bulkJob').value, defNt = $('bulkNt').value;
+  const people = rows.map(c => {
+    let job = defJob, nt = defNt, unknown = [];
+    c.slice(1).filter(Boolean).forEach(v => {
+      const k = v.replace(/\s/g, '');
+      if (JOBS.includes(k)) job = k; else if (k === '補助者') job = '看護補助者';
+      else if (NT_ALIAS[k]) nt = NT_ALIAS[k]; else unknown.push(v);
+    });
+    const night = nt === '有' || nt === '夜専' ? true : nt === '無' ? false : $('bulkNight').checked;
+    return { name: c[0], job, nt, night, memo: unknown.join(' ') };
+  });
+  const replace = $('bulkReplaceRow').style.display !== 'none' && $('bulkReplace').checked;
+  const nSample = replace ? state.staff.filter(isSampleStaff).length : 0;
+  if (replace && !confirm(`サンプル職員 ${nSample}名を削除して、${people.length}名を登録します。よろしいですか？`)) return;
+  if (replace) removeSampleStaff();
+  people.forEach(q => { addStaff(q.job, q.name, q.night, q.nt); if (q.memo) state.staff[state.staff.length - 1].memo = q.memo; });
+  $('bulkNames').value = ''; save(); renderStaff(); renderGrid();
+  const cnt = {}; people.forEach(q => cnt[q.nt] = (cnt[q.nt] || 0) + 1);
+  alert(`${people.length}名を追加しました` + (nSample ? `（サンプル職員 ${nSample}名は削除しました）` : '') + '\n夜勤の有無：' + Object.entries(cnt).map(([k, v]) => `${k} ${v}名`).join('、') + '\n違う人は、職員一覧の「夜勤の有無」で直せます。');
 };
 
 /* ---- 設定 ---- */
