@@ -58,6 +58,7 @@
   table.g td.c0 .dn{font-size:10px;margin-left:4px;color:var(--sub)}
   table.g td.cell,table.g td.pv{min-width:28px;width:28px;cursor:pointer;font-weight:bold;position:relative}
   table.g td.cell.lg{font-size:11px;padding:0 2px}
+  #wishGrid td.wcur{outline:2.5px solid var(--acc);outline-offset:-3px}
   /* マウスを置いたセルの行と列を十字に色付け（入力する場所を間違えないように） */
   table.g td.xh{box-shadow:inset 0 0 0 999px rgba(47,111,221,.13)}
   table.g td.xhc{box-shadow:inset 0 0 0 999px rgba(47,111,221,.30),inset 0 0 0 2px #2f6fdd !important}
@@ -244,6 +245,8 @@
       <button class="b" id="btnXlsx">Excelに出力</button>
       <span class="muted" style="margin-left:8px">週間予定：</span>
       <select id="weekSel" title="週間予定を出す週（月曜始まり）"></select>
+      <select id="weekRowsSel" title="1人を1行で出すか、下に記入用の空き行を付けた2行で出すか"><option value="1">1行タイプ</option><option value="2">2行タイプ（記入欄つき）</option></select>
+      <label style="white-space:nowrap" title="週間予定の下に「委員会・行事」の行を入れるかどうか"><input type="checkbox" id="weekEvChk"> 委員会・行事を入れる</label>
       <button class="b" id="btnWeekXlsx" title="選んだ週の週間予定をExcel（A4縦1枚）で出力します。看護師・准看護師と看護補助者は別のシートです">週間予定Excel</button>
       <select id="paperSel" class="paperSel" title="印刷・Excelの用紙サイズ"></select>
       <button class="b" id="btnPrint">印刷</button>
@@ -315,6 +318,7 @@
       <span class="muted">希望の記号を選んで、カレンダーをクリック／ドラッグ：</span>
       <div class="pal" id="wishPal"></div>
     </div>
+    <div style="margin-top:6px;font-size:13px"><b>紙の希望を打ち込むとき</b>：セルを1回クリックして選び、<b>数字キー</b>（記号の左の小さい数字。例：1＝<span id="wishKeyEx"></span>）を押すと入力して次の日へ進みます。矢印キーで移動、Deleteで消す。</div>
     <div class="muted" style="margin-top:6px">ここに入れた希望は勤務表とは別に保存されます。自動作成すると希望が優先して勤務表に入ります（勤務表で手入力して固定したセルは除く）。
       勤務表がすでにあり、希望と違う勤務になっている日は<span style="color:var(--err)">赤い点線</span>で表示します。</div>
   </div>
@@ -484,7 +488,7 @@
     <h2>使い方（はじめての方へ）</h2>
     <ol>
       <li><b>設定</b>タブ：最初は2交代（日＝日勤、夜＝夜勤→翌日明、明＝夜勤明け→翌日休、休＝公休、有＝有休）になっています。必要なら3交代も選べます。勤務の記号・名称・時間は病院の表記に合わせて変えられ、整えた設定を「<b>院内様式</b>」として登録しておけば、いつでもボタンひとつで呼び出せます（ファイルに書き出して別のパソコンでも使えます）。平日・休日の必要人数（看護職員＝看護師と准看護師の合計、看護補助者）を入れます。看護職員の日勤・夜勤には看護師が必ず1名以上入ります。</li>
-      <li><b>職員</b>タブ：職員を登録します（最初はサンプルが入っています）。Excelの名簿から名前をコピーして「まとめて登録」に貼り付けると早いです。名前の右の列に「有」「無」（日勤のみ）「夜専」を入れて2列まとめて貼り付ければ、人ごとに夜勤の有無が入ります。サンプル職員（看護師01〜・補助者01〜）は、登録するときにまとめて入れ替えられます。<br><b>時短・半日勤務の人</b>：設定タブの「＋ 時短・半日の勤務を追加」で勤務を作り、職員タブでその人の「日勤の代わり」に選びます。自動作成で日勤の代わりにその勤務が入り、日勤の必要人数には時短＝1人、半日＝0.5人として数えます（設定タブで変更可）。<br><b>曜日が決まっている人</b>：職員タブの「曜日の決まり」を押し、曜日ごとに「休み」「日勤」や勤務の記号を選びます（「平日のみ勤務（土日祝休み）」などのボタンもあります）。自動作成でその曜日にはその勤務・休みが入ります。手で入れた勤務と希望のほうが優先です。</li>
+      <li><b>職員</b>タブ：職員を登録します（最初はサンプルが入っています）。Excelの名簿から名前をコピーして「まとめて登録」に貼り付けると早いです。名前の右の列に「有」「無」（日勤のみ）「夜専」を入れて2列まとめて貼り付ければ、人ごとに夜勤の有無が入ります。サンプル職員（看護師01〜・補助者01〜）は、登録するときにまとめて入れ替えられます。<br><b>時短・半日勤務の人</b>：設定タブの「＋ 時短・半日の勤務を追加」で勤務を作り、職員タブでその人の「日勤の代わり」に選びます。自動作成で日勤の代わりにその勤務が入り、日勤の必要人数には時短＝1人、半日＝0.5人として数えます（設定タブで変更可）。<br><b>パート・派遣・夜専</b>：最初から「公休なし」で、勤務の日だけが入り、ほかの日は空欄になります。勤務の日は、曜日を固定するなら「曜日の決まり」、曜日を決めず回数だけ決めるなら「週に○回」（職員タブの公休数の欄）、両方を組み合わせることもできます。夜専は、夜勤上限（空欄なら月の日数÷3）または週に○回の範囲で、自動作成が夜勤を入れます。<br><b>曜日が決まっている人</b>：職員タブの「曜日の決まり」を押し、曜日ごとに「休み」「日勤」や勤務の記号を選びます（「平日のみ勤務（土日祝休み）」などのボタンもあります）。自動作成でその曜日にはその勤務・休みが入ります。手で入れた勤務と希望のほうが優先です。</li>
       <li><b>勤務表</b>タブ：画面上の「対象」で年と月を選びます（◀ ▶ で前後の月へ移動）。</li>
       <li>希望休・研修・決まっている夜勤などを先に入れます。記号（休・有・夜など）を選んで、セルをクリック（ドラッグで連続入力）。入れたセルは<b>固定</b>になります。</li>
       <li>「<b>▶ 自動作成</b>」を押すと、固定セル以外が自動で埋まります。気に入らなければ何度でも押し直せます。</li>
@@ -508,7 +512,8 @@
       <li>自動作成すると、希望が優先して勤務表に入ります（勤務表で手入力して固定したセルだけは手入力が優先）。</li>
       <li>勤務表では、希望のある日に青い点が付きます。まだ空欄の日には希望の記号がうすく表示されます。希望と違う勤務になっている日は赤い点線です。</li>
       <li>希望休タブでは、職員ごとの希望と「通ったか」、締切後に受け付けた希望、日ごとの休み希望の集中（休める人数を超える日は赤）を確認できます。</li>
-      <li>紙やExcelで集めた希望表は、希望休タブにコピーして貼り付ければまとめて取り込めます。</li>
+      <li><b>Excelで集めた希望表</b>は、日付の見出し行ごとコピーして、希望休タブの「Excelの希望表から取り込む」に貼り付ければまとめて取り込めます。</li>
+      <li><b>紙で集めた希望</b>は自動では取り込めないので、希望休カレンダーに入力します。セルを1回クリックして選び、数字キー（記号の左の小さい数字）を押すと入力して次の日へ進むので、紙を見ながら1人分ずつ横に打ち込めます。</li>
     </ul>
     <h2>委員会・行事</h2>
     <ul>
@@ -606,8 +611,8 @@ function migrateReq(st) {
 const NIGHT_TYPES = ['有', '無', '夜専', '応援ナース', 'パート', '派遣'];
 const ntOf = p => NIGHT_TYPES.includes(p.nightType) ? p.nightType : (p.night ? '有' : '無');
 const isNightOnly = p => ntOf(p) === '夜専';
-// 公休を入れない人（パート・派遣は最初からそう）：勤務の日だけ入れ、ほかの日は空欄のまま
-const noOffOf = p => p.noOff != null ? !!p.noOff : ['パート', '派遣'].includes(ntOf(p));
+// 公休を入れない人（パート・派遣・夜専は最初からそう）：勤務の日だけ入れ、ほかの日は空欄のまま
+const noOffOf = p => p.noOff != null ? !!p.noOff : ['パート', '派遣', '夜専'].includes(ntOf(p));
 // 公休なしの人の「決まりのない曜日」：休みの曜日だけを決めた人（例：土日祝休み）は勤務の日、
 // 勤務の曜日を決めた人（例：水・金＝D）は空欄
 const noOffRestWork = p => { const v = Object.values(p.wk || {}).filter(Boolean); return (v.includes('__off') || !!p.wkHolOff) && !v.some(x => x !== '__off'); };
@@ -770,12 +775,30 @@ function buildCtx(state, ym, opts) {
       if (base[p.id][i] !== '' && (mon.locks[p.id][i] || (wish[p.id] && wish[p.id][i]))) continue;
       let c = (p.wkHolOff && days[i].ph) ? '__off' : wk[days[i].w];
       // 公休を入れない人（パート・派遣）：休みの曜日だけ決めた人は、ほかの曜日を「勤務の日（日勤）」とみなす。
-      // 勤務の曜日を決めた人は、ほかの曜日は空欄
-      if (!c && nof && noOffRestWork(p)) c = '__day';
+      // 勤務の曜日を決めた人は、ほかの曜日は空欄。「週に○回」の人は、自動作成が週ごとに勤務の日を選ぶ
+      if (!c && nof && !(Number(p.weekDays) > 0) && noOffRestWork(p)) c = '__day';
       if (c === '__off') c = noOffOf(p) ? '' : offCode; else if (c === '__day') c = dayOfP(p);
       if (c && S[c]) base[p.id][i] = c;
     }
   }
+  // 「週に○回」のパート・派遣：曜日の決まりで「休み」にした曜日（と「祝日は休み」の祝日）には自動で勤務を入れない
+  const blocked = {};
+  for (const p of staff) {
+    if (!noOffOf(p)) continue;   // 公休なしの人（パート・派遣・夜専）
+    const wk = p.wk || {};
+    blocked[p.id] = days.map(x => wk[x.w] === '__off' || (!!p.wkHolOff && x.ph));
+  }
+  // 週（月曜始まり）の番号と、その月に入る日数
+  const weekNo = []; { let k = 0; days.forEach((x, i) => { if (i > 0 && x.w === 1) k++; weekNo.push(k); }); }
+  const weekLen = []; weekNo.forEach(k => weekLen[k] = (weekLen[k] || 0) + 1);
+  // 週の目標回数：7日ある週はそのまま、月初・月末の短い週は日数に合わせて減らす
+  // （「休み」の曜日・祝日で入れない日が多い週は、入れる日数まで）
+  const weekTarget = (p, k) => {
+    const n = Math.max(0, Math.min(7, Number(p.weekDays) || 0));
+    let t = weekLen[k] >= 7 ? n : Math.min(weekLen[k], Math.round(n * weekLen[k] / 7));
+    const b = blocked[p.id]; if (b) t = Math.min(t, days.filter((_, i) => weekNo[i] === k && !b[i]).length);
+    return t;
+  };
   // 委員会・行事：「出席者を日勤にする」ものは、空いているセルに日勤を入れる（固定セル・希望が優先）
   const evts = (state.events || []).filter(e => e.active !== false).map(e => ({ ev: e, days: eventDays(e, y, m) })).filter(x => x.days.length);
   if (defCode) for (const x of evts) for (const pid of dayMembersOf(x.ev)) {
@@ -797,7 +820,7 @@ function buildCtx(state, ym, opts) {
     autoWork, reqOf, rnNeed, nightMax, offTarget, members, jobs: REQ_KEYS, maxConsec: Number(st.maxConsec) || 5, cells: mon.cells,
     holCap: !!st.holCap,   // 休日の日勤は必要人数まで（多く入れない）
     // 時短・半日：その人に日勤の代わりに入れる勤務と、日勤の必要人数での数え方（1人／0.5人）
-    dayOf: dayOfP, noOff: noOffOf,
+    dayOf: dayOfP, noOff: noOffOf, blocked, weekNo, weekLen, weekTarget,
     maxOffRun: st.maxOffRun == null ? 3 : Math.max(1, Number(st.maxOffRun) || 3),   // 希望のない連休の上限
     maxNightRun: st.maxNightRun == null ? 2 : Math.max(1, Number(st.maxNightRun) || 2),   // 夜勤の連続の上限（回）
     nightNext: new Set(st.shifts.filter(s => s.night && s.next).map(s => s.next)),        // 夜勤の翌日に続く勤務（夜勤明けなど）
@@ -842,6 +865,13 @@ function generateOnce(ctx, rnd) {
     if (sh.night) {
       if (!p.night) return false;
       if (p.nightWk && p.nightWk.length && !p.nightWk.includes(days[d].w)) return false;   // 夜勤に入れる曜日（人ごと）
+      if (NOOFF[p.id] && ctx.blocked && ctx.blocked[p.id] && ctx.blocked[p.id][d]) return false;   // 公休なしの人の「休み」の曜日
+      // 夜専で「週に○回」の人：その週の夜勤が回数に達していたら入れない
+      if (NOOFF[p.id] && isNightOnly(p) && Number(p.weekDays) > 0 && ctx.weekNo) {
+        const k = ctx.weekNo[d]; let n = 0;
+        for (let t = 0; t < N; t++) if (ctx.weekNo[t] === k) n += nightCountAt(S, row[t], t > 0 ? row[t - 1] : PL[p.id]);
+        if (n >= ctx.weekTarget(p, k)) return false;
+      }
       // 準夜→深夜のように続けて入る夜勤は1回と数え、その人の夜勤上限を超えないようにする
       let add = 0; for (let i = 0; i < ch.length; i++) { const di = d + i; if (di >= N) break; if (row[di] === '') add += nightCountAt(S, ch[i], i > 0 ? ch[i - 1] : (d > 0 ? row[d - 1] : PL[p.id])); }
       if (NC[p.id] + add > ctx.nightMax(p)) return false;
@@ -869,13 +899,14 @@ function generateOnce(ctx, rnd) {
     if (run > maxConsec) return false;
     const e = empties(row, d) - 1 - eW - eO;
     const need = ctx.offTarget(p) - OFF[p.id] - eO;
-    if (need > e) return false;
+    if (need > e && !(ctx.noOff && ctx.noOff(p))) return false;   // 公休を入れない人は、公休の残りを気にしない
     return true;
   }
   function place(p, d, code) {
     const row = G[p.id], ch = CH[code] || [code];
     for (let i = 0; i < ch.length; i++) {
       const di = d + i; if (di >= N) break;
+      if (row[di] === '' && i > 0 && ch[i] === offCode && NOOFF[p.id]) continue;   // 公休なしの人（夜専など）は、夜勤明けの後の公休も入れない（空欄）
       if (row[di] === '') { row[di] = ch[i]; NC[p.id] += nightCountAt(S, ch[i], di > 0 ? row[di - 1] : PL[p.id]); if (ch[i] === offCode) OFF[p.id]++; SC[p.id][ch[i]] = (SC[p.id][ch[i]] || 0) + 1; }
     }
     if (S[code] && S[code].night) LASTN[p.id] = d;
@@ -897,11 +928,29 @@ function generateOnce(ctx, rnd) {
       SLACK[job][t] = Math.max(0.5, AVN[job] - dem - co);
     }
   }
+  // 「週に○回」のパート・派遣：週ごとに目標の回数だけ勤務を入れる（必要な分は必ず、それ以外は確率で。平日を優先）
+  const PT = staff.filter(p => NOOFF[p.id] && Number(p.weekDays) > 0 && ctx.weekNo && !isNightOnly(p));   // 夜専は下の夜勤の割り当てで入れる
   for (let d = 0; d < N; d++) {
     const hol = days[d].hol;
+    for (const p of PT) {
+      if (G[p.id][d] !== '' || (ctx.blocked[p.id] && ctx.blocked[p.id][d])) continue;
+      const k = ctx.weekNo[d], tgt = ctx.weekTarget(p, k);
+      let done = 0, avail = 0;
+      for (let t = 0; t < N; t++) {
+        if (ctx.weekNo[t] !== k) continue;
+        const c = G[p.id][t];
+        if (c && S[c] && S[c].kind === 'work') done++;
+        else if (t >= d && c === '' && !(ctx.blocked[p.id] && ctx.blocked[p.id][t])) avail++;
+      }
+      const q = tgt - done; if (q <= 0) continue;
+      const code = ctx.dayOf(p); if (!code || !can(p, d, code)) continue;
+      const pr = q >= avail ? 1 : (q / avail) * (hol ? 0.6 : 1.15);
+      if (rnd() < pr) place(p, d, code);
+    }
     for (const job of ctx.jobs) {
       const mem = ctx.members[job];
-      const pool = mem.filter(p => !NOOFF[p.id]);   // 公休を入れない人（パート・派遣など）は自動では入れない
+      // 公休を入れない人のうち、パート・派遣はここでは入れない。夜専は夜勤に入れる（夜勤が本来の仕事なので優先）
+      const pool = mem.filter(p => !NOOFF[p.id] || isNightOnly(p));
       for (const code of ctx.autoWork) {
         const r = ctx.reqOf(job, code, hol); if (!r) continue;
         // 日勤は、時短・半日の勤務も（1人／0.5人として）数え、時短・半日の人にはその人の勤務を入れる
@@ -917,7 +966,7 @@ function generateOnce(ctx, rnd) {
             if (onlyRN && p.job !== RN_JOB) continue;
             if (G[p.id][d] !== '' || wOf(codeOf(p)) <= 0 || !can(p, d, codeOf(p))) continue;
             const e = Math.max(1, empties(G[p.id], d));
-            const pr = (ctx.offTarget(p) - OFF[p.id]) / e;
+            const pr = NOOFF[p.id] ? -1 : (ctx.offTarget(p) - OFF[p.id]) / e;   // 公休なしの夜専は先に夜勤へ
             let s = pr * 6 + rnd() * 3 + CON[p.id] * 0.5 + (SC[p.id][code] || 0) * 0.3;
             if (S[code].night) { s += NC[p.id] / Math.max(1, ctx.nightMax(p)) * 10; if (d - LASTN[p.id] < 4) s += 3; }
             if (s < bs) { bs = s; best = p; }
@@ -1033,6 +1082,16 @@ function evaluate(ctx, G, fast) {
       i = j;
     }
   }
+  // 「週に○回」のパート・派遣・夜専：週ごとの勤務（夜専は夜勤）の回数が目標とずれていないか
+  if (ctx.weekNo) for (const p of staff) {
+    if (!(ctx.noOff && ctx.noOff(p) && Number(p.weekDays) > 0)) continue;
+    const row = G[p.id] || [], nw = Math.max(...ctx.weekNo) + 1, no = isNightOnly(p);
+    for (let k = 0; k < nw; k++) {
+      const ds = []; for (let d = 0; d < N; d++) if (ctx.weekNo[d] === k) ds.push(d);
+      const n = no ? ds.reduce((a, d) => a + nightCountAt(S, row[d], d > 0 ? row[d - 1] : ''), 0) : ds.filter(d => S[row[d]] && S[row[d]].kind === 'work').length, t = ctx.weekTarget(p, k);
+      if (n !== t) { score += Math.abs(n - t) * 250; R && R.push({ lv: 'warn', pid: p.id, d: ds[0], msg: `${p.name}：${ds[0] + 1}日〜${ds[ds.length - 1] + 1}日の${no ? '夜勤' : '勤務'}が${n}回（週${p.weekDays}回の目安は${t}回）` }); }
+    }
+  }
   // 夜勤の連続（休みをはさまない夜勤）は上限まで（そのまとまりの夜勤がすべて希望・手入力なら対象外）
   if (ctx.maxNightRun && ctx.nightNext) for (const p of staff) {
     const row = G[p.id] || [], prev = (ctx.prev && ctx.prev[p.id]) || [], base = (ctx.base && ctx.base[p.id]) || [], L = prev.length, full = prev.concat(row);
@@ -1063,7 +1122,12 @@ function evaluate(ctx, G, fast) {
       const c = row[d], s = S[c]; if (!s || (base && base[d] !== '')) continue;
       if ((c === dc && mine !== dc) || (s.kind === 'work' && !s.night && !s.auto && !TG.has(c) && c !== mine)) score += 3000;
       // 公休を入れない人（パート・派遣など）には、自動で勤務・休みを入れない（前日の勤務に続く記号は除く）
-      if (ctx.noOff && ctx.noOff(p)) { const pc = d > 0 ? row[d - 1] : ''; if (!(S[pc] && S[pc].next === c)) score += 3000; }
+      if (ctx.noOff && ctx.noOff(p)) {
+        const pc = d > 0 ? row[d - 1] : '';
+        const weekly = Number(p.weekDays) > 0 && c === mine && !(ctx.blocked && ctx.blocked[p.id] && ctx.blocked[p.id][d]);   // 「週に○回」で入れた勤務はよい
+        const nightJob = isNightOnly(p) && s.night;                                                                         // 夜専の夜勤はよい
+        if (!weekly && !nightJob && !(S[pc] && S[pc].next === c)) score += 3000;
+      }
     }
   }
   const grpCnt = {};
@@ -1964,8 +2028,11 @@ function renderWishPalette() {
   const items = [{ code: '__pick', label: 'クリックで選ぶ', title: 'セルをクリックすると希望の一覧が出て選べます', bg: '#eef3fd' }].concat(state.settings.shifts.map(s => ({ code: s.code, label: s.code, title: s.name, bg: s.color, fg: s.fg })));
   items.push({ code: '', label: '消す', title: '希望を消す', bg: '#fff' });
   if (state.wishBrush == null || !items.some(i => i.code === state.wishBrush)) state.wishBrush = wishOffCode();
-  $('wishPal').innerHTML = items.map(i => `<div class="chip ${i.code === state.wishBrush ? 'on' : ''}" data-code="${esc(i.code)}" title="${esc(i.title)}" style="background:${esc(i.bg)};color:${esc(i.fg || '')}">${esc(i.label)}<div class="muted" style="font-weight:normal;font-size:10px">${esc(i.title.length > 6 ? '' : i.title)}</div></div>`).join('');
+  // 記号の左に、キーボードで入力するときの数字（1〜9）を小さく出す
+  const keyNo = code => { const i = state.settings.shifts.findIndex(s => s.code === code); return i >= 0 && i < 9 ? `<span style="font-size:9px;color:#8a93a3;font-weight:normal;margin-right:3px">${i + 1}</span>` : ''; };
+  $('wishPal').innerHTML = items.map(i => `<div class="chip ${i.code === state.wishBrush ? 'on' : ''}" data-code="${esc(i.code)}" title="${esc(i.title)}" style="background:${esc(i.bg)};color:${esc(i.fg || '')}">${keyNo(i.code)}${esc(i.label)}<div class="muted" style="font-weight:normal;font-size:10px">${esc(i.title.length > 6 ? '' : i.title)}</div></div>`).join('');
   $('wishPal').querySelectorAll('.chip').forEach(c => c.onclick = () => { state.wishBrush = c.dataset.code; save(); renderWishPalette(); });
+  const ex = $('wishKeyEx'); if (ex) ex.textContent = state.settings.shifts.slice(0, 4).map((s, i) => (i ? `${i + 1}＝` : '') + s.code).join('、') + '…';
 }
 function renderWish() {
   const st = state.settings, mon = ensureMonth(state.cur), ctx = buildCtx(state, state.cur), N = ctx.N;
@@ -2023,6 +2090,7 @@ function renderWish() {
   const wrap = $('wishGrid'), sx = wrap.scrollLeft, sy = wrap.scrollTop;
   wrap.innerHTML = h; wrap.scrollLeft = sx; wrap.scrollTop = sy;
   applyZoom(wrap);
+  markWishCur();
 
   // ---- 職員ごとの一覧 ----
   let t = '<table class="t"><tr><th>職種</th><th>氏名</th><th>希望数</th><th>希望の内容</th><th>通った希望</th><th>締切後の受付</th></tr>';
@@ -2051,8 +2119,47 @@ function paintWish(td, pick) {
 $('wishGrid').addEventListener('mousedown', e => {
   const td = e.target.closest('td.wcell'); if (!td) return;
   e.preventDefault();
+  wcur = { pid: td.dataset.p, d: Number(td.dataset.d) }; markWishCur();   // キーボード入力の位置
   if (state.wishBrush === '__pick') { openWishPicker(td); return; }
   wishTx = begin('希望入力'); wishPainting = true; paintWish(td);
+});
+
+// 希望休カレンダー：キーボードで入力（紙の希望を見ながら打ち込む用）
+// セルを選んで 数字キー1〜9（記号の左の小さい数字）→ 入力して次の日へ。矢印で移動、Deleteで消す
+var wcur = null;
+function wishTd(pid, d) { return $('wishGrid').querySelector(`td.wcell[data-p="${pid}"][data-d="${d}"]`); }
+function markWishCur() {
+  const g = $('wishGrid'); if (!g) return;
+  g.querySelectorAll('td.wcur').forEach(t => t.classList.remove('wcur'));
+  if (!wcur) return; const td = wishTd(wcur.pid, wcur.d); if (td) td.classList.add('wcur');
+}
+document.addEventListener('keydown', e => {
+  if (!$('tab-wish').classList.contains('on') || pickerState || typing() || !wcur) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const rows = [...$('wishGrid').querySelectorAll('tr')].map(tr => { const c = tr.querySelector('td.wcell'); return c ? c.dataset.p : null; }).filter(Boolean);
+  if (!rows.length) return;
+  const N = daysIn(state.cur);
+  const move = (dr, dc) => {
+    const r = Math.max(0, Math.min(rows.length - 1, rows.indexOf(wcur.pid) + dr)), d = Math.max(0, Math.min(N - 1, wcur.d + dc));
+    wcur = { pid: rows[r], d }; markWishCur();
+    const td = wishTd(wcur.pid, wcur.d); if (td) td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  const put = code => {
+    const td = wishTd(wcur.pid, wcur.d); if (!td) return;
+    const tx = begin('希望入力'); paintWish(td, code); commit(tx);
+    move(0, 1);   // 次の日へ
+  };
+  const k = e.key;
+  const mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], Enter: [1, 0], Tab: [0, 1] }[k];
+  if (mv) { e.preventDefault(); move(mv[0], mv[1]); return; }
+  if (k === 'Escape') { wcur = null; markWishCur(); return; }
+  if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); const td = wishTd(wcur.pid, wcur.d); if (td) { const tx = begin('希望を消す'); paintWish(td, ''); commit(tx); } return; }
+  const sh = state.settings.shifts;
+  let code = null;
+  if (/^[1-9]$/.test(k) && sh[Number(k) - 1]) code = sh[Number(k) - 1].code;
+  else if (k.length === 1) { const s = sh.find(x => x.code.toLowerCase() === k.toLowerCase()); if (s) code = s.code; }
+  if (code == null) return;
+  e.preventDefault(); put(code);
 });
 $('wishGrid').addEventListener('mouseover', e => { if (!wishPainting) return; const td = e.target.closest('td.wcell'); if (td) paintWish(td); });
 document.addEventListener('mouseup', () => { if (wishPainting) { wishPainting = false; const tx = wishTx; wishTx = null; commit(tx); } });
@@ -2280,7 +2387,7 @@ $('btnPrint').onclick = () => { preparePrint(); window.print(); };
 /* ---- 職員 ---- */
 function renderStaff() {
   const nmDef = state.settings.nightMaxDefault;
-  let h = '<table class="t"><tr><th>順</th><th>氏名</th><th>職種</th><th>夜勤の有無</th><th>夜勤可</th><th title="この人だけの夜勤回数の上限。空欄なら設定タブの既定値">夜勤上限<br><span style="font-weight:normal;font-size:11px">（人ごと・空欄＝既定）</span></th><th title="空欄なら設定タブの既定値。「公休なし」は公休を入れず勤務の日だけ入れます（パート・派遣）">公休数</th><th title="時短・半日勤務の人は、日勤の代わりに入れる勤務を選びます">日勤の代わり<br><span style="font-weight:normal;font-size:11px">（時短・半日）</span></th><th title="曜日ごとに決まっている勤務・休み（例：土日は休み、水曜は休み）">曜日の決まり</th><th>メモ</th><th></th></tr>';
+  let h = '<table class="t"><tr><th>順</th><th>氏名</th><th>職種</th><th>夜勤の有無</th><th>夜勤可</th><th title="この人だけの夜勤回数の上限。空欄なら設定タブの既定値">夜勤上限<br><span style="font-weight:normal;font-size:11px">（人ごと・空欄＝既定）</span></th><th title="空欄なら設定タブの既定値。「公休なし」は公休を入れず勤務の日だけ入れます（パート・派遣・夜専は最初から）">公休数</th><th title="時短・半日勤務の人は、日勤の代わりに入れる勤務を選びます">日勤の代わり<br><span style="font-weight:normal;font-size:11px">（時短・半日）</span></th><th title="曜日ごとに決まっている勤務・休み（例：土日は休み、水曜は休み）">曜日の決まり</th><th>メモ</th><th></th></tr>';
   const sts = state.settings.shifts, dcode = (sts.find(s => s.kind === 'work' && s.auto && !s.night && !s.next) || {}).code;
   // 日勤の代わりにできる勤務：日勤・公休・夜勤・夜勤の翌日に続く勤務（夜勤明けなど）以外。
   // 種別が「その他休」の勤務（早番・半日などを休みとして作ってしまった場合）も選べるようにし、選んだときに勤務へ直す
@@ -2295,7 +2402,7 @@ function renderStaff() {
   const wkLabel = (p, v) => v === '__off' ? '休' : v === '__day' ? (p.dayCode && altShifts.some(s => s.code === p.dayCode) ? p.dayCode : (dcode || '日')) : v;
   const hasWk = p => Object.keys(p.wk || {}).some(k => p.wk[k]) || !!p.wkHolOff;
   const wkSummary = p => {
-    const wk = p.wk || {}, nof = noOffOf(p) && hasWk(p) && noOffRestWork(p);
+    const wk = p.wk || {}, nof = noOffOf(p) && hasWk(p) && noOffRestWork(p) && !(Number(p.weekDays) > 0);
     // 公休なしの人は、決まりのない曜日も勤務（日勤）として表示
     const parts = [0, 1, 2, 3, 4, 5, 6].filter(w => wk[w] || nof).map(w => WDN[w] + wkLabel(p, wk[w] || '__day'));
     if (p.wkHolOff) parts.push('祝休');
@@ -2311,7 +2418,8 @@ function renderStaff() {
       <td style="text-align:center"><input type="checkbox" data-f="night" ${p.night ? 'checked' : ''} ${['有', '無', '夜専'].includes(ntOf(p)) ? 'disabled title="夜勤の有無で決まります"' : ''}></td>
       <td><input type="number" data-f="nightMax" value="${esc(p.nightMax)}" placeholder="${esc(isNightOnly(p) ? '自動' : '既定' + nmDef)}" min="0" style="width:72px${p.nightMax !== '' && p.nightMax != null ? ';font-weight:bold;background:#fff7d6' : ''}"></td>
       <td style="white-space:nowrap">${noOffOf(p) ? '' : `<input type="number" data-f="off" value="${esc(p.off)}" placeholder="既定" min="0">`}
-        <label title="チェックすると公休を入れず、勤務の日（曜日の決まり・希望・手入力）だけを入れます。パート・派遣は最初からチェックが入ります" style="font-size:12px;${noOffOf(p) ? 'font-weight:bold;background:#fff7d6;padding:2px 4px;border-radius:3px' : ''}"><input type="checkbox" data-f="noOff" ${noOffOf(p) ? 'checked' : ''}> 公休なし</label></td>
+        <label title="チェックすると公休を入れず、勤務の日だけを入れます（ほかの日は空欄）。パート・派遣・夜専は最初からチェックが入ります。勤務の日は、曜日の決まり・週に○回・夜専の夜勤・希望・手入力で決まります" style="font-size:12px;${noOffOf(p) ? 'font-weight:bold;background:#fff7d6;padding:2px 4px;border-radius:3px' : ''}"><input type="checkbox" data-f="noOff" ${noOffOf(p) ? 'checked' : ''}> 公休なし</label>
+        ${noOffOf(p) ? `<label style="display:block;font-size:12px;margin-top:3px;white-space:nowrap" title="自動作成で、週（月〜日）ごとにこの回数だけ勤務を入れます。空欄なら、曜日の決まり・希望・手入力の日だけ"><span>週に</span> <input type="number" data-f="weekDays" value="${esc(p.weekDays || '')}" min="1" max="7" placeholder="－" style="width:44px${Number(p.weekDays) > 0 ? ';font-weight:bold;background:#fff7d6' : ''}"> 回${isNightOnly(p) ? '<span style="color:var(--sub)">（夜勤）</span>' : ''}</label>` : ''}</td>
       <td><select data-f="dayCode" style="${p.dayCode && altShifts.some(s => s.code === p.dayCode) ? 'font-weight:bold;background:#fff7d6' : ''}"><option value="">${altShifts.length ? 'なし（通常の日勤）' : '（設定タブで勤務の種類を追加）'}</option>${altWork.length ? `<optgroup label="勤務">${altWork.map(s => altOpt(s, p)).join('')}</optgroup>` : ''}${altLeave.length ? `<optgroup label="種別が「その他休」の勤務（選ぶと勤務に直せます）">${altLeave.map(s => altOpt(s, p)).join('')}</optgroup>` : ''}</select>${p.dayCode && altShifts.some(s => s.code === p.dayCode) ? `<div style="font-size:11px;color:var(--sub)">${Object.values(p.wk || {}).includes(p.dayCode) ? `曜日の決まりで指定した曜日だけ${esc(p.dayCode)}` : `日勤の日はすべて${esc(p.dayCode)}`}</div>` : ''}</td>
       <td><button class="b" data-act="wk" style="min-width:90px;${wkSummary(p) !== 'なし' ? 'font-weight:bold;background:#fff7d6' : ''}" title="クリックで曜日ごとの決まりを設定">${esc(wkSummary(p))} ${staffWkOpen.has(p.id) ? '▲' : '▼'}</button></td>
       <td><input data-f="memo" value="${esc(p.memo || '')}" style="width:160px"></td>
@@ -2319,7 +2427,7 @@ function renderStaff() {
     if (staffWkOpen.has(p.id)) {
       const wk = p.wk || {}, nof = noOffOf(p);
       // 公休なしの人：「自動」は「勤務（日勤）」、「休み」は空欄になる
-      const opts = nof ? wkOpts.map(([v, l]) => [v, v === '' ? (noOffRestWork(p) ? '勤務（日勤）' : '空欄') : v === '__off' ? '休み（空欄）' : l]) : wkOpts;
+      const opts = nof ? wkOpts.map(([v, l]) => [v, v === '' ? (Number(p.weekDays) > 0 ? `自動（週${p.weekDays}回で選ぶ）` : noOffRestWork(p) ? '勤務（日勤）' : '空欄') : v === '__off' ? (Number(p.weekDays) > 0 ? '休み（この曜日は入れない）' : '休み（空欄）') : l]) : wkOpts;
       h += `<tr data-wk="${i}" style="background:#f7f9fd"><td></td><td colspan="10" style="text-align:left;padding:8px 10px">
         <b>${esc(p.name)} の曜日の決まり</b> <span class="muted">${nof ? '（公休なしの人：勤務の曜日を決めると、ほかの曜日は空欄。休みの曜日だけを決めると、ほかの曜日に日勤が入ります。手で入れた勤務と希望が優先）' : '（「自動」以外の曜日は、自動作成でこの勤務・休みが入ります。手で入れた勤務と希望が優先）'}</span>
         <div class="row" style="margin-top:6px;gap:8px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map(w => `<label style="white-space:nowrap"><b style="color:${w === 0 ? '#d02020' : w === 6 ? '#1f5fd0' : 'inherit'}">${WDN[w]}</b> <select data-wkd="${w}" style="${wk[w] ? 'font-weight:bold;background:#fff7d6' : ''}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${(wk[w] || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`).join('')}
@@ -2348,6 +2456,7 @@ function renderStaff() {
       const f = inp.dataset.f; p[f] = inp.type === 'checkbox' ? inp.checked : inp.value;
       if (f === 'nightType') { if (p.nightType === '有' || p.nightType === '夜専') p.night = true; if (p.nightType === '無') p.night = false; save(); renderStaff(); renderGrid(); return; }
       if (f === 'noOff') { save(); renderStaff(); renderGrid(); return; }
+      if (f === 'weekDays') { const n = Math.floor(Number(inp.value)); p.weekDays = n >= 1 ? String(Math.min(7, n)) : ''; save(); renderStaff(); renderGrid(); return; }
       if (f === 'dayCode') {
         const s = state.settings.shifts.find(x => x.code === p.dayCode);
         if (s && s.kind !== 'work') {
@@ -2924,8 +3033,10 @@ function weekMondays(ym) {
 }
 function renderWeekSel() {
   const sel = $('weekSel'); if (!sel) return;
+  const rs = $('weekRowsSel'); if (rs) { rs.value = state.settings.weekRows === '2' ? '2' : '1'; rs.onchange = () => { state.settings.weekRows = rs.value; save(); }; }
+  const ec = $('weekEvChk'); if (ec) { ec.checked = state.settings.weekEvents !== false; ec.onchange = () => { state.settings.weekEvents = ec.checked; save(); }; }   // 最初は「入れる」
   const old = sel.value;
-  sel.innerHTML = weekMondays(state.cur).map(d => {
+  sel.innerHTML = `<option value="all">${Number(state.cur.split('-')[1])}月の1か月分（全部の週）</option>` + weekMondays(state.cur).map(d => {
     const W = weekDays(d, state.cur);   // 月をまたがない（その月の日だけ）
     return `<option value="${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}">${mdw(W[0].dt)}〜${mdw(W[W.length - 1].dt)}</option>`;
   }).join('');
@@ -2949,8 +3060,16 @@ function weekDays(start, onlyYm) {
   }
   return out;
 }
-function exportWeekXlsx(start, ym) {
-  const W = weekDays(start, ym || state.cur), ward = state.settings.ward || '', nC = W.length, lastC = colName(nC);
+// starts：月曜日の日付（1つ＝その週だけ、配列＝1か月分の全部の週。1シートに週ごとに並べ、印刷すると1週ずつA4縦1枚）
+// two：true＝2行タイプ（1人2行。2行目は手書き用の空欄）／ withEv：false＝委員会・行事の行を入れない
+function exportWeekXlsx(starts, ym, two, withEv) {
+  if (withEv == null) withEv = true;
+  if (!Array.isArray(starts)) starts = [starts];
+  const WS = starts.map(s => weekDays(s, ym || state.cur)).filter(W => W.length);
+  const W = WS[0], ward = state.settings.ward || '', multi = WS.length > 1;
+  // 列はいつも月〜日の7列（月初・月末の週も曜日の位置をそろえる。その月に入らない日は空欄）
+  const slotsOf = X => { const m0 = new Date(X[0].dt); m0.setDate(m0.getDate() - ((m0.getDay() + 6) % 7)); return [...Array(7)].map((_, i) => { const dt = new Date(m0); dt.setDate(dt.getDate() + i); return X.find(w => w.dt.getTime() === dt.getTime()) || { dt, out: true }; }); };
+  const maxC = 7, lastC = colName(maxC);
   // スタイル（勤務表のExcelと同じ見た目）
   const fonts = ['<font><sz val="10"/><name val="Yu Gothic"/><family val="3"/><charset val="128"/></font>'];
   const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
@@ -2958,37 +3077,49 @@ function exportWeekXlsx(start, ym) {
   const fm = {}, fl = {}, xm = {};
   const fontId = (bold, size, color) => { const k = [bold, size, color].join('|'); if (fm[k] == null) { fm[k] = fonts.length; fonts.push(`<font>${bold ? '<b/>' : ''}<sz val="${size}"/>${color ? `<color rgb="FF${color}"/>` : ''}<name val="Yu Gothic"/><family val="3"/><charset val="128"/></font>`); } return fm[k]; };
   const fillId = hex => { if (!hex || /^#?fff(fff)?$/i.test(hex)) return 0; const h = hex.replace('#', '').toUpperCase(); if (fl[h] == null) { fl[h] = fills.length; fills.push(`<fill><patternFill patternType="solid"><fgColor rgb="FF${h}"/><bgColor indexed="64"/></patternFill></fill>`); } return fl[h]; };
-  const sty = ({ bold = false, size = 10, color = '', fill = '', border = true, left = false, wrap = false } = {}) => {
-    const f = fontId(bold, size, color), fi = fillId(fill), b = border ? 1 : 0, k = [f, fi, b, left, wrap].join('|');
-    if (xm[k] == null) { xm[k] = xfs.length; xfs.push(`<xf numFmtId="0" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${left ? 'left' : 'center'}" vertical="center"${wrap ? ' wrapText="1"' : ''}/></xf>`); }
+  const sty = ({ bold = false, size = 10, color = '', fill = '', border = true, left = false, wrap = false, shrink = false } = {}) => {
+    const f = fontId(bold, size, color), fi = fillId(fill), b = border ? 1 : 0, k = [f, fi, b, left, wrap, shrink].join('|');
+    if (xm[k] == null) { xm[k] = xfs.length; xfs.push(`<xf numFmtId="0" fontId="${f}" fillId="${fi}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${left ? 'left' : 'center'}" vertical="center"${wrap ? ' wrapText="1"' : ''}${shrink ? ' shrinkToFit="1"' : ''}/></xf>`); }
     return xm[k];
   };
   const cell = (v, s) => ({ v, s });
   const dayStyle = day => { const k = dayKind(day); return k === 'sun' ? { fill: '#FFECEC', color: 'D02020' } : (k === 'sat' ? { fill: '#E8F0FF', color: '1F5FD0' } : { fill: '#F0F2F6' }); };
-  const s0 = W[0].dt, s6 = W[nC - 1].dt;
-  const range = `${s0.getFullYear()}年${s0.getMonth() + 1}月${s0.getDate()}日(${WDN[s0.getDay()]})〜${s6.getMonth() + 1}月${s6.getDate()}日(${WDN[s6.getDay()]})`;
+  const rangeOf = X => { const a = X[0].dt, b = X[X.length - 1].dt; return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日(${WDN[a.getDay()]})〜${b.getMonth() + 1}月${b.getDate()}日(${WDN[b.getDay()]})`; };
+  const s0 = W[0].dt;
   const sheets = [];
   for (const g of DISP_GROUPS) {
     const mem = state.staff.filter(p => g.jobs.includes(p.job)); if (!mem.length) continue;
-    const rows = [];
-    // 日数が少ない週（月初・月末）は表の幅が狭いので、タイトルを2行に折り返す
-    const t = [cell(`週間予定　${range}${nC < 7 ? '\n' : '　'}${ward}　${g.label}`, sty({ bold: true, size: 14, border: false, left: true, wrap: nC < 7 }))]; t.ht = nC < 7 ? 44 : 26; rows.push(t);
-    const hd = [cell('氏名', sty({ bold: true, fill: '#F0F2F6' }))];
-    for (const w of W) hd.push(cell(mdw(w.dt), sty(Object.assign({ bold: true, size: 11 }, dayStyle(w.day)))));
-    hd.ht = 24; rows.push(hd);
-    for (const p of mem) {
-      const r = [cell(p.name, sty({ left: true, size: 11 }))];
-      for (const w of W) {
-        const c = ((w.mon && w.mon.cells && w.mon.cells[p.id]) || [])[w.dt.getDate() - 1] || '';
-        r.push(cell(c, sty({ bold: true, size: 12, fill: cellBg(c, colBg(w.day)), color: (shiftFg(c) || '').replace('#', '').toUpperCase() })));
+    const rows = [], merges = [], breaks = [];
+    WS.forEach((X0, wi) => {
+      const X = slotsOf(X0), nC = 7;
+      const OUT = { fill: '#E9EBEF', color: 'A0A6B1' };   // その月に入らない日（前月・翌月）
+      if (wi > 0) { breaks.push(rows.length); }   // 前の週の最後の行で改ページ（1週ずつA4縦1枚）
+      const t = [cell(`週間予定　${rangeOf(X0)}　${ward}　${g.label}`, sty({ bold: true, size: 14, border: false, left: true }))]; t.ht = 26;
+      merges.push(`A${rows.length + 1}:${colName(nC)}${rows.length + 1}`); rows.push(t);
+      const hd = [cell('氏名', sty({ bold: true, fill: '#F0F2F6' }))];
+      for (const w of X) hd.push(w.out ? cell(`(${WDN[w.dt.getDay()]})`, sty(Object.assign({ size: 11 }, OUT))) : cell(mdw(w.dt), sty(Object.assign({ bold: true, size: 11 }, dayStyle(w.day)))));
+      hd.ht = 24; rows.push(hd);
+      for (const p of mem) {
+        const r = [cell(p.name, sty({ left: true, size: 11, shrink: true }))];   // 長い氏名は文字を縮めて1行に収める
+        for (const w of X) {
+          if (w.out) { r.push(cell(' ', sty(OUT))); continue; }   // 空白1文字：長い氏名が隣のセルへはみ出さないように
+          const c = ((w.mon && w.mon.cells && w.mon.cells[p.id]) || [])[w.dt.getDate() - 1] || '';
+          r.push(cell(c, sty({ bold: true, size: 12, fill: cellBg(c, colBg(w.day)), color: (shiftFg(c) || '').replace('#', '').toUpperCase() })));
+        }
+        r.ht = 24; rows.push(r);
+        if (two) {   // 2行タイプ：下に手書き用の空き行（氏名は2行分を結合）
+          const r2 = [cell('', sty({ left: true, size: 11, shrink: true }))];
+          for (const w of X) r2.push(w.out ? cell(' ', sty(OUT)) : cell('', sty({ size: 10, fill: colBg(w.day) || '' })));
+          r2.ht = 24; merges.push(`A${rows.length}:A${rows.length + 1}`); rows.push(r2);
+        }
       }
-      r.ht = 24; rows.push(r);
-    }
-    if (W.some(w => w.evs.length)) {          // 委員会・行事
-      const r = [cell('委員会・行事', sty({ bold: true, size: 9, fill: '#F3EFFA', left: true }))];
-      for (const w of W) r.push(cell(w.evs.map(e => e.name + (e.time ? ' ' + e.time : '')).join('\n'), sty({ size: 9, color: '5B3A99', fill: colBg(w.day) || '#FBF9FE', wrap: true })));
-      r.ht = Math.max(24, 26 * Math.max(...W.map(w => w.evs.length)) + 4); rows.push(r);
-    }
+      if (withEv && X0.some(w => w.evs.length)) {          // 委員会・行事（入れるかどうかを選べる）
+        const r = [cell('委員会・行事', sty({ bold: true, size: 9, fill: '#F3EFFA', left: true }))];
+        for (const w of X) r.push(w.out ? cell('', sty(OUT)) : cell(w.evs.map(e => e.name + (e.time ? ' ' + e.time : '')).join('\n'), sty({ size: 9, color: '5B3A99', fill: colBg(w.day) || '#FBF9FE', wrap: true })));
+        r.ht = Math.max(24, 26 * Math.max(...X0.map(w => w.evs.length)) + 4); rows.push(r);
+      }
+      if (multi && wi < WS.length - 1) { const sp = []; sp.ht = 18; rows.push(sp); }   // 週と週の間の空き行（画面で見やすく）
+    });
     let sd = '';
     rows.forEach((r, ri) => {
       sd += `<row r="${ri + 1}"${r.ht ? ` ht="${r.ht}" customHeight="1"` : ''}>`;
@@ -2998,8 +3129,17 @@ function exportWeekXlsx(start, ym) {
       });
       sd += '</row>';
     });
+    // 1か月分：週ごとの高さ（pt）のうち一番高い週と、表の幅が、A4縦1枚（余白を除く）に収まる倍率
+    let pageScale = 100;
+    if (multi) {
+      const bh = []; let cur = 0;
+      rows.forEach((r, ri) => { if (breaks.includes(ri)) { bh.push(cur); cur = 0; } cur += r.ht || 16; }); bh.push(cur);
+      const usableH = 841.9 - 0.5 * 72 * 2 - 6, usableW = 595.3 - 0.4 * 72 * 2;
+      const tableW = ((18 * 7 + 5) + 7 * (11.5 * 7 + 5)) * 0.75;
+      pageScale = Math.max(40, Math.min(100, Math.floor(Math.min(usableH / Math.max(...bh), usableW / tableW) * 100)));
+    }
     const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${lastC}${rows.length}"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="2" topLeftCell="B3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="${nC + 1}" width="11.5" customWidth="1"/></cols><sheetData>${sd}</sheetData><mergeCells count="1"><mergeCell ref="A1:${lastC}1"/></mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${multi ? '' : '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'}<dimension ref="A1:${lastC}${rows.length}"/><sheetViews><sheetView workbookViewId="0">${multi ? '<pane xSplit="1" topLeftCell="B1" activePane="topRight" state="frozen"/>' : '<pane xSplit="1" ySplit="2" topLeftCell="B3" activePane="bottomRight" state="frozen"/>'}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="${maxC + 1}" width="11.5" customWidth="1"/></cols><sheetData>${sd}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>${multi ? `<pageSetup paperSize="9" orientation="portrait" scale="${pageScale}"/>` : '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>'}${breaks.length ? `<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map(b => `<brk id="${b}" max="16383" man="1"/>`).join('')}</rowBreaks>` : ''}</worksheet>`;
     sheets.push({ name: g.label, xml });
   }
   if (!sheets.length) throw new Error('職員がいません');
@@ -3016,15 +3156,19 @@ function exportWeekXlsx(start, ym) {
     { name: 'xl/styles.xml', data: styles },
     ...sheets.map((sh, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sh.xml })),
   ];
-  return { blob: makeZip(files), name: `週間予定_${s0.getFullYear()}年${s0.getMonth() + 1}月${s0.getDate()}日〜${ward ? '_' + ward : ''}.xlsx`, W };
+  const [cy, cm] = (ym || state.cur).split('-').map(Number);
+  const kind = two ? '_2行' : '';
+  const name = multi ? `週間予定_${cy}年${cm}月_1か月分${kind}${ward ? '_' + ward : ''}.xlsx` : `週間予定_${s0.getFullYear()}年${s0.getMonth() + 1}月${s0.getDate()}日〜${kind}${ward ? '_' + ward : ''}.xlsx`;
+  return { blob: makeZip(files), name, W: WS.flat() };
 }
 $('btnWeekXlsx').onclick = () => {
   try {
     const v = $('weekSel').value; if (!v) return;
-    const [y, m, d] = v.split('-').map(Number), start = new Date(y, m - 1, d);
-    const W = weekDays(start, state.cur);
+    // 「1か月分」：その月にかかる週を全部
+    const starts = v === 'all' ? weekMondays(state.cur) : [(([y, m, d]) => new Date(y, m - 1, d))(v.split('-').map(Number))];
+    const W = starts.flatMap(s => weekDays(s, state.cur));
     if (!W.some(w => w.has) && !confirm(`${Number(state.cur.split('-')[1])}月の勤務表がまだ作られていないため、空欄の週間予定になります。このまま出力しますか？`)) return;
-    const x = exportWeekXlsx(start, state.cur); download(x.blob, x.name);
+    const x = exportWeekXlsx(starts, state.cur, $('weekRowsSel').value === '2', $('weekEvChk').checked); download(x.blob, x.name);
   } catch (e) { alert('出力エラー: ' + e.message); console.error(e); }
 };
 $('btnXlsx').onclick = () => { try { const x = exportXlsx(state.outMode === 'submit' ? 'submit' : 'make'); download(x.blob, x.name); } catch (e) { alert('出力エラー: ' + e.message); console.error(e); } };
