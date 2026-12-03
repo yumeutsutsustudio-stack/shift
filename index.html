@@ -445,6 +445,12 @@
     <div id="reqTable"></div>
   </div>
   <div class="card">
+    <h2>夜勤で一緒にしない組み合わせ</h2>
+    <div class="muted" style="margin-bottom:8px">同じ日の同じ夜勤に入れない組み合わせを決めます（例：<b>准看護師</b>と<b>夜専</b>、<b>Aさん</b>と<b>Bさん</b>）。職種・夜勤の有無（夜専・パートなど）・職員の名前から選べます。<br>同じものを2つ選ぶと（例：准看護師と准看護師）、その人どうしを同じ夜勤にしません。自動作成で守り、手で入れて重なったときはチェック結果に表示します。</div>
+    <div id="ngTable"></div>
+    <div class="row" style="margin-top:8px"><button class="b" id="addNg">＋ 組み合わせを追加</button></div>
+  </div>
+  <div class="card">
     <h2>病棟の管理</h2>
     <div class="muted" style="margin-bottom:8px">病棟ごとに、職員・勤務の種類・必要人数・委員会・勤務表が別々に保存されます。画面左上の「病棟」で切り替えます。</div>
     <div id="wardTable"></div>
@@ -567,6 +573,7 @@
       <li>平日／休日ごとの必要人数（看護職員・看護補助者）</li>
       <li>夜勤の翌日は「明」、明けの翌日は「休」など、設定した組み合わせ（2交代の初期設定）</li>
       <li>連続勤務の上限、夜勤回数の上限、夜勤できない人には夜勤を入れない</li>
+      <li>夜勤で一緒にしない組み合わせ（設定タブ。例：准看護師と夜専、AさんとBさん）</li>
       <li>一人ひとりの公休数をそろえる。夜勤回数と土日祝の休みもなるべく公平に</li>
       <li>前月末の勤務（前月を作成済みならそこから自動、未作成なら灰色の「前月」欄に手入力）を引き継ぎ</li>
     </ul>
@@ -617,6 +624,12 @@ const noOffOf = p => p.noOff != null ? !!p.noOff : ['パート', '派遣', '夜�
 // 勤務の曜日を決めた人（例：水・金＝D）は空欄
 const noOffRestWork = p => { const v = Object.values(p.wk || {}).filter(Boolean); return (v.includes('__off') || !!p.wkHolOff) && !v.some(x => x !== '__off'); };
 const WDN = ['日', '月', '火', '水', '木', '金', '土'];
+// 夜勤で一緒にしない組み合わせの指定：'job:准看護師'（職種）／'nt:夜専'（夜勤の有無）／'p:職員ID'（個人）
+const NG_NTS = ['夜専', '応援ナース', 'パート', '派遣'];
+function ngMatch(p, t) {
+  const s = String(t || ''), i = s.indexOf(':'), k = s.slice(0, i), v = s.slice(i + 1);
+  return k === 'job' ? p.job === v : k === 'nt' ? ntOf(p) === v : k === 'p' ? String(p.id) === v : false;
+}
 
 function presetShifts(type) {
   // 院内様式：A＝日勤 7.5h、B＝準夜 7.5h（翌日は必ずC）、C＝深夜 8.5h（翌日は公休）、公＝公休、有＝有休、K＝早番 8:00〜16:30（7.5h・日勤に数える）
@@ -816,7 +829,13 @@ function buildCtx(state, ym, opts) {
   const members = {}; REQ_GROUPS.forEach(g => members[g.key] = staff.filter(p => reqGroupOf(p.job) === g.key));
   // その勤務帯に必要な看護師の最低人数（看護職員の必要人数があるときだけ）
   const rnNeed = (code, hol) => Math.min(RN_MIN, reqOf(RN_GROUP, code, hol));
-  return { y, m, days, N, S, shifts: st.shifts, offCode, defCode, autoOff, offDefault, staff, prev, prevFromMonth, base, evts,
+  // 夜勤で一緒にしない組み合わせ（職種・夜勤の有無・個人の指定）→ 一緒にしない2人の組を先に求めておく
+  const ngSet = new Set();
+  for (const r of (st.ngPairs || [])) {
+    if (!r || r.off || !r.a || !r.b) continue;
+    for (const p of staff) if (ngMatch(p, r.a)) for (const q of staff) if (q !== p && ngMatch(q, r.b)) { ngSet.add(p.id + '|' + q.id); ngSet.add(q.id + '|' + p.id); }
+  }
+  return { ngOn: ngSet.size > 0, ngPair: (a, b) => ngSet.has(a.id + '|' + b.id), y, m, days, N, S, shifts: st.shifts, offCode, defCode, autoOff, offDefault, staff, prev, prevFromMonth, base, evts,
     autoWork, reqOf, rnNeed, nightMax, offTarget, members, jobs: REQ_KEYS, maxConsec: Number(st.maxConsec) || 5, cells: mon.cells,
     holCap: !!st.holCap,   // 休日の日勤は必要人数まで（多く入れない）
     // 時短・半日：その人に日勤の代わりに入れる勤務と、日勤の必要人数での数え方（1人／0.5人）
@@ -880,6 +899,11 @@ function generateOnce(ctx, rnd) {
         const pv = ctx.prev[p.id] || [], L = pv.length, tmp = pv.concat(row);
         for (let i = 0; i < ch.length && d + i < N; i++) if (tmp[L + d + i] === '') tmp[L + d + i] = ch[i];
         if (nightBlockStarts(S, tmp, L + d, ctx.nightNext) > ctx.maxNightRun) return false;
+      }
+      // 一緒にしない組み合わせ：同じ日の同じ夜勤に、組み合わせの相手がもう入っていたら入れない
+      if (ctx.ngOn) for (let i = 0; i < ch.length && d + i < N; i++) {
+        const c = ch[i]; if (!S[c] || !S[c].night || (i > 0 && row[d + i] !== '')) continue;
+        for (const q of staff) if (q !== p && G[q.id] && G[q.id][d + i] === c && ctx.ngPair(p, q)) return false;
       }
     }
     else if (sh.kind === 'work' && isNightOnly(p)) return false;      // 夜専は夜勤以外を入れない
@@ -1148,6 +1172,14 @@ function evaluate(ctx, G, fast) {
     if (job === RN_GROUP) {                                          // 看護師を必ず1名以上
       const rq = ctx.rnNeed(s.code, days[d].hol), rc = dayCnt[RN_JOB][s.code][d];
       if (rq && rc < rq) { score += (rq - rc) * 1000; R && R.push({ lv: 'err', d, job, msg: `${d + 1}日(${WDN[days[d].w]}) ${s.name}に看護師がいません（看護師${rc}名／${rq}名以上必要）` }); }
+    }
+  }
+  // 夜勤で一緒にしない組み合わせ
+  if (ctx.ngOn) for (let d = 0; d < N; d++) for (const s of ctx.shifts) {
+    if (!s.night) continue;
+    const on = staff.filter(p => (G[p.id] || [])[d] === s.code);
+    for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) if (ctx.ngPair(on[i], on[j])) {
+      score += 2000; R && R.push({ lv: 'err', d, pid: on[i].id, pid2: on[j].id, msg: `${d + 1}日(${WDN[days[d].w]}) ${s.name}：${on[i].name}と${on[j].name}は一緒にしない組み合わせです` });
     }
   }
   const ratios = {}, holOffs = [], stats = {};
@@ -1464,6 +1496,7 @@ function renderGrid() {
   const ym = state.cur, mon = ensureMonth(ym), ctx = buildCtx(state, ym), N = ctx.N;
   const ev = evaluate(ctx, mon.cells); lastEval = ev;
   const bad = new Set(ev.issues.filter(i => i.pid && i.d != null).map(i => i.pid + '_' + i.d));
+  ev.issues.forEach(i => { if (i.pid2 && i.d != null) bad.add(i.pid2 + '_' + i.d); });   // 一緒にしない組み合わせの相手のセルも
   const pd = new Date(ctx.y, ctx.m - 1, 0).getDate();
   const shifts = state.settings.shifts;
   const lastV = mon.versions.length ? mon.versions[mon.versions.length - 1] : null;
@@ -2647,7 +2680,34 @@ function renderSettings() {
     const j = inp.dataset.j, c = inp.dataset.c; st.req[j] = st.req[j] || {}; st.req[j][c] = st.req[j][c] || { wd: 0, hd: 0 };
     st.req[j][c][inp.dataset.k] = Math.max(0, Number(inp.value) || 0); save();
   });
+  renderNg();
 }
+// 夜勤で一緒にしない組み合わせ
+function renderNg() {
+  const st = state.settings, list = st.ngPairs || (st.ngPairs = []);
+  const opts = sel => `<option value="">（選ぶ）</option>`
+    + `<optgroup label="職種">${JOBS.map(j => `<option value="job:${esc(j)}" ${sel === 'job:' + j ? 'selected' : ''}>${esc(j)}（全員）</option>`).join('')}</optgroup>`
+    + `<optgroup label="夜勤の有無">${NG_NTS.map(t => `<option value="nt:${esc(t)}" ${sel === 'nt:' + t ? 'selected' : ''}>${esc(t)}（全員）</option>`).join('')}</optgroup>`
+    + `<optgroup label="職員">${state.staff.map(p => `<option value="p:${esc(p.id)}" ${sel === 'p:' + p.id ? 'selected' : ''}>${esc(p.name)}（${esc(JOB_SHORT[p.job] || p.job)}）</option>`).join('')}`
+    + (/^p:/.test(sel || '') && !state.staff.some(p => 'p:' + p.id === sel) ? `<option value="${esc(sel)}" selected>（削除された職員）</option>` : '') + '</optgroup>';
+  if (!list.length) { $('ngTable').innerHTML = '<div class="muted">まだありません。「＋ 組み合わせを追加」で追加します。</div>'; return; }
+  let h = '<table class="t"><tr><th>使う</th><th colspan="3">夜勤で一緒にしない</th><th></th></tr>';
+  list.forEach((r, i) => {
+    h += `<tr data-i="${i}"><td style="text-align:center"><input type="checkbox" data-f="on" ${r.off ? '' : 'checked'}></td>
+      <td><select data-f="a">${opts(r.a)}</select></td><td>と</td><td><select data-f="b">${opts(r.b)}</select></td>
+      <td><button class="b d" data-act="del">削除</button></td></tr>`;
+  });
+  $('ngTable').innerHTML = h + '</table>';
+  $('ngTable').querySelectorAll('tr[data-i]').forEach(tr => {
+    const r = list[Number(tr.dataset.i)];
+    tr.querySelectorAll('[data-f]').forEach(inp => inp.onchange = () => {
+      if (inp.dataset.f === 'on') r.off = !inp.checked; else r[inp.dataset.f] = inp.value;
+      save(); renderGrid();
+    });
+    tr.querySelector('[data-act=del]').onclick = () => { list.splice(Number(tr.dataset.i), 1); save(); renderNg(); renderGrid(); };
+  });
+}
+$('addNg').onclick = () => { const st = state.settings; (st.ngPairs = st.ngPairs || []).push({ a: 'job:准看護師', b: 'nt:夜専' }); save(); renderNg(); renderGrid(); };
 // 記号の変更：作成済みの勤務表・必要人数・翌日ルールもまとめて書き換える
 function renameCode(oldC, newC) {
   const st = state.settings;
