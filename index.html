@@ -1377,11 +1377,9 @@ function migrateWard() {
     if (Number(state.settings.nightMaxDefault) === 12 && contNightCodes(state.settings.shifts).size) state.settings.nightMaxDefault = 6;
     state.nightCnt1 = true;
   }
-  // 希望を勤務表に自動反映するようにしたので、未確定の月は今ある希望を勤務表に書き込む（1回だけ）
-  if (!state.wishSyncV1) {
-    for (const ym in state.months || {}) { const mon = state.months[ym]; if (mon && mon.wish && mon.cells && mon.locks && !(mon.versions || []).length) syncWish(mon); }
-    state.wishSyncV1 = true;
-  }
+  // 希望を勤務表に反映する（開くたび。今月以降の月だけ。希望のあとで手直ししたセルは残す）
+  const thisYm = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; })();
+  for (const ym in state.months || {}) { const mon = state.months[ym]; if (ym >= thisYm && mon && mon.wish && mon.cells && mon.locks) syncWish(mon); }
 }
 // ===== 院内様式（病院ごとの勤務の種類・必要人数を登録して呼び出す。全病棟で共通、root.house に保存） =====
 const HOUSE_TYPE = 'nurseShiftTool_houseStyle_v1';
@@ -1462,6 +1460,8 @@ const shiftOf = code => state.settings.shifts.find(s => s.code === code);
 document.querySelectorAll('header .tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('header .tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+  // 勤務表を開いたら、希望を勤務表に反映する（元に戻すで取り消せる）
+  if (b.dataset.tab === 'shift') { const tx = begin('希望を勤務表に反映'); if (syncWish(ensureMonth(state.cur))) commit(tx); }
   renderAll();
 });
 /* ---- 対象の年・月 ---- */
