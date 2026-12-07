@@ -264,6 +264,7 @@
       <button class="b" id="btnUndo" title="元に戻す（Ctrl+Z）">↶ 元に戻す</button>
       <button class="b" id="btnRedo" title="やり直す（Ctrl+Y）">↷</button>
       <button class="b" id="btnClearAuto">自動作成分を消す</button>
+      <button class="b" id="btnClearManual" title="手で入れた（固定の）セルを消します。希望休の日は希望に戻します">手で入れたセルを消す</button>
       <button class="b" id="btnLockAll">全セルを固定</button>
       <button class="b" id="btnUnlockAll">固定を全解除</button>
       <button class="b d" id="btnClearAll">この月を全消去</button>
@@ -2014,7 +2015,26 @@ $('btnClearAuto').onclick = () => {
   for (const p of state.staff) mon.cells[p.id] = mon.cells[p.id].map((c, i) => mon.locks[p.id][i] ? c : '');
   commit(tx);
 };
-$('btnLockAll').onclick = () => { const tx = begin('全セル固定'), mon = ensureMonth(state.cur); for (const p of state.staff) mon.locks[p.id] = mon.cells[p.id].map(c => c !== ''); commit(tx); };
+// 手で入れた（固定の）セルを消す。希望の日は希望の記号に戻して固定のまま残す
+$('btnClearManual').onclick = () => {
+  const mon = ensureMonth(state.cur);
+  let n = 0;
+  for (const p of state.staff) for (let d = 0; d < mon.cells[p.id].length; d++) {
+    const w = (mon.wish[p.id] || {})[d];
+    if (w ? mon.cells[p.id][d] !== w.code : mon.locks[p.id][d]) n++;
+  }
+  if (!n) { alert('この月に、手で入れたセルはありません。'); return; }
+  if (!confirm(`手で入れたセルが ${n}か所あります。\nこれらを消しますか？（希望休の日は希望に戻します）\n\n消したあと「▶ 自動作成」を押すと、その部分が埋め直されます。\n間違えたときは「↶ 元に戻す」で戻せます。`)) return;
+  const tx = begin('手で入れたセルを消す');
+  for (const p of state.staff) for (let d = 0; d < mon.cells[p.id].length; d++) {
+    const w = (mon.wish[p.id] || {})[d];
+    if (w) { if (mon.cells[p.id][d] !== w.code) { mon.cells[p.id][d] = w.code; mon.locks[p.id][d] = true; } }
+    else if (mon.locks[p.id][d]) { mon.cells[p.id][d] = ''; mon.locks[p.id][d] = false; }
+    if (mon.lockAt && mon.lockAt[p.id]) delete mon.lockAt[p.id][d];
+  }
+  commit(tx);
+};
+$('btnLockAll').onclick =() => { const tx = begin('全セル固定'), mon = ensureMonth(state.cur); for (const p of state.staff) mon.locks[p.id] = mon.cells[p.id].map(c => c !== ''); commit(tx); };
 $('btnUnlockAll').onclick = () => { if (!confirm('すべてのセルの固定（希望休など）を外します。よろしいですか？')) return; const tx = begin('固定を全解除'), mon = ensureMonth(state.cur); for (const p of state.staff) mon.locks[p.id] = mon.locks[p.id].map(() => false); commit(tx); };
 $('btnClearAll').onclick = () => {
   if (!confirm('この月の勤務表と希望をすべて消します（確定の履歴は残ります）。よろしいですか？')) return;
