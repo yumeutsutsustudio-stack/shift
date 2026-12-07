@@ -106,6 +106,13 @@
   table.g td.wcell{min-width:28px;width:28px;cursor:pointer;font-weight:bold;position:relative}
   body.pmode table.g td.wcell{min-width:22px;width:22px}
   table.g td.chg{box-shadow:inset 0 0 0 3px #19a35b}
+  /* 勤務表の印の説明（凡例） */
+  .legend{margin-top:8px;padding:8px 12px;border:2px solid #f0b44c;border-radius:8px;background:#fffaf0;font-size:14px}
+  .legend>b{display:block;margin-bottom:4px;color:#8a5a00}
+  .legend ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 22px}
+  .legend li{display:flex;align-items:center;gap:8px}
+  .legend table.g{border-collapse:collapse}
+  .legend table.g td.cell{height:26px;border:1px solid var(--bd);text-align:center;background:#fff;cursor:default}
   table.g td.sel{filter:brightness(.82)}
   table.g td.cur{outline:2px solid #111;outline-offset:-2px;z-index:2}
   .wishsw{margin-left:10px;padding:5px 10px;border:2px solid #1f5fd0;border-radius:6px;color:#1f5fd0;font-weight:bold;cursor:pointer}
@@ -273,6 +280,17 @@
       <span class="muted">入力する記号を選んで、表をクリック／ドラッグ：</span>
       <div class="pal" id="pal"></div>
     </div>
+    <div class="legend">
+      <b>勤務表の印の見かた</b>
+      <ul>
+        <li><table class="g"><tr><td class="cell lk">日</td></tr></table><span><b>右上のオレンジ</b>＝手で入れたセル（固定）。自動作成しても変わりません</span></li>
+        <li><table class="g"><tr><td class="cell wi">休</td></tr></table><span><b>左下の青い丸</b>＝希望休の日。希望が勤務表に入ります</span></li>
+        <li><table class="g"><tr><td class="cell wi wng">日</td></tr></table><span><b>内側の赤い細い枠</b>＝希望と違う勤務になっている日</span></li>
+        <li><table class="g"><tr><td class="cell bad">夜</td></tr></table><span><b>赤い太枠</b>＝決まりに合っていない日（チェック結果を見てください）</span></li>
+        <li><table class="g"><tr><td class="cell chg">日</td></tr></table><span><b>緑の枠</b>＝確定したあとに変えた日</span></li>
+      </ul>
+      <div class="muted" style="margin-top:4px">固定をまとめて外すときは「手で入れたセルを消す」または「固定を全解除」を押してください。</div>
+    </div>
     <div class="muted" style="margin-top:6px">手で入れたセルは「固定」（右上にオレンジの印）になり、自動作成しても変わりません。日付をクリックすると休日配置／平日配置を切り替えられます。土曜日の日付を右クリックすると、その日だけ色を赤／青に切り替えられます（年末年始など）。
       <b>キーボード</b>：矢印で移動（Shift+矢印で範囲選択）、数字キー1〜9で記号を入力、Deleteで消去、Ctrl+C／Ctrl+V でコピー・貼り付け（Excelからも可）、Ctrl+Z で元に戻す。</div>
   </div>
@@ -321,7 +339,7 @@
     </div>
     <div style="margin-top:6px;font-size:13px"><b>紙の希望を打ち込むとき</b>：セルを1回クリックして選び、<b>数字キー</b>（記号の左の小さい数字。例：1＝<span id="wishKeyEx"></span>）を押すと入力して次の日へ進みます。矢印キーで移動、Deleteで消す。</div>
     <div class="muted" style="margin-top:6px">ここに入れた希望は勤務表とは別に保存されます。希望を入れたり変えたりすると、勤務表のその日も希望で上書きされて固定になります（手で入れた固定セルより、あとから入れた希望が優先）。希望を消すと、勤務表のその日は空欄に戻ります。
-      勤務表がすでにあり、希望と違う勤務になっている日は<span style="color:var(--err)">赤い点線</span>で表示します。</div>
+      勤務表がすでにあり、希望と違う勤務になっている日は<span style="color:var(--err)">内側の赤い細い枠</span>で表示します。</div>
   </div>
   <div class="printtitle" id="wishPrintTitle"></div>
   <div class="row noprint zoombar" data-for="wishGrid"></div>
@@ -517,7 +535,7 @@
     <ul>
       <li><b>希望休</b>タブの<b>希望休カレンダー</b>に、記号を選んでクリック（ドラッグで連続）して入力します。希望は勤務表とは別に保存され、別々に見たり印刷したりできます。</li>
       <li>希望を入れたり変えたりすると、勤務表のその日も希望で上書きされて固定になります（前に手で入れた固定セルより、あとから入れた希望が優先）。希望の日を勤務表で手で変えた場合は、その手入力が残ります。</li>
-      <li>勤務表では、希望のある日に青い点が付きます。まだ空欄の日には希望の記号がうすく表示されます。希望と違う勤務になっている日は赤い点線です。</li>
+      <li>勤務表では、希望のある日に左下の青い丸が付きます。まだ空欄の日には希望の記号がうすく表示されます。希望と違う勤務になっている日は内側の赤い細い枠です。</li>
       <li>希望休タブでは、職員ごとの希望と「通ったか」、締切後に受け付けた希望、日ごとの休み希望の集中（休める人数を超える日は赤）を確認できます。</li>
       <li><b>Excelで集めた希望表</b>は、日付の見出し行ごとコピーして、希望休タブの「Excelの希望表から取り込む」に貼り付ければまとめて取り込めます。</li>
       <li><b>紙で集めた希望</b>は自動では取り込めないので、希望休カレンダーに入力します。セルを1回クリックして選び、数字キー（記号の左の小さい数字）を押すと入力して次の日へ進むので、紙を見ながら1人分ずつ横に打ち込めます。</li>
