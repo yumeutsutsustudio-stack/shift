@@ -319,7 +319,7 @@
       <div class="pal" id="wishPal"></div>
     </div>
     <div style="margin-top:6px;font-size:13px"><b>紙の希望を打ち込むとき</b>：セルを1回クリックして選び、<b>数字キー</b>（記号の左の小さい数字。例：1＝<span id="wishKeyEx"></span>）を押すと入力して次の日へ進みます。矢印キーで移動、Deleteで消す。</div>
-    <div class="muted" style="margin-top:6px">ここに入れた希望は勤務表とは別に保存されます。自動作成すると希望が優先して勤務表に入ります（勤務表で手入力して固定したセルは除く）。
+    <div class="muted" style="margin-top:6px">ここに入れた希望は勤務表とは別に保存されます。希望を入れたり変えたりすると、勤務表のその日も希望で上書きされて固定になります（手で入れた固定セルより、あとから入れた希望が優先）。希望を消すと、勤務表のその日は空欄に戻ります。
       勤務表がすでにあり、希望と違う勤務になっている日は<span style="color:var(--err)">赤い点線</span>で表示します。</div>
   </div>
   <div class="printtitle" id="wishPrintTitle"></div>
@@ -515,7 +515,7 @@
     <h2>希望休の受付</h2>
     <ul>
       <li><b>希望休</b>タブの<b>希望休カレンダー</b>に、記号を選んでクリック（ドラッグで連続）して入力します。希望は勤務表とは別に保存され、別々に見たり印刷したりできます。</li>
-      <li>自動作成すると、希望が優先して勤務表に入ります（勤務表で手入力して固定したセルだけは手入力が優先）。</li>
+      <li>希望を入れたり変えたりすると、勤務表のその日も希望で上書きされて固定になります（前に手で入れた固定セルより、あとから入れた希望が優先）。希望の日を勤務表で手で変えた場合は、その手入力が残ります。</li>
       <li>勤務表では、希望のある日に青い点が付きます。まだ空欄の日には希望の記号がうすく表示されます。希望と違う勤務になっている日は赤い点線です。</li>
       <li>希望休タブでは、職員ごとの希望と「通ったか」、締切後に受け付けた希望、日ごとの休み希望の集中（休める人数を超える日は赤）を確認できます。</li>
       <li><b>Excelで集めた希望表</b>は、日付の見出し行ごとコピーして、希望休タブの「Excelの希望表から取り込む」に貼り付ければまとめて取り込めます。</li>
@@ -2146,7 +2146,14 @@ let wishPainting = false, wishTx = null;
 function paintWish(td, pick) {
   const mon = ensureMonth(state.cur), pid = td.dataset.p, d = Number(td.dataset.d), code = pick != null ? pick : (state.wishBrush || '');
   mon.wish[pid] = mon.wish[pid] || {};
+  const old = mon.wish[pid][d];
   if (code) mon.wish[pid][d] = { code, at: nowStr(), ts: Date.now() }; else delete mon.wish[pid][d];
+  // 希望を変えたら、勤務表のそのセルも希望で上書きして固定する（手で入れた固定セルより、あとから変えた希望を優先）
+  // 希望を消したときは、勤務表に希望のまま入っている固定セルを空けて、自動作成で埋め直せるようにする
+  if (mon.cells[pid] && (!old || old.code !== code)) {
+    if (code) { mon.cells[pid][d] = code; mon.locks[pid][d] = true; }
+    else if (old && mon.locks[pid][d] && mon.cells[pid][d] === old.code) { mon.cells[pid][d] = ''; mon.locks[pid][d] = false; }
+  }
   td.textContent = code; td.style.background = cellBg(code, td.dataset.cb); td.style.color = shiftFg(code); td.classList.remove('wng');
 }
 $('wishGrid').addEventListener('mousedown', e => {
