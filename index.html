@@ -414,6 +414,7 @@
       <tr><th>作成者（管理者）の名前</th><td><input id="sAdmin" style="width:160px" placeholder="例：〇〇師長"> <span class="muted">確定や変更の履歴に記録されます</span></td></tr>
       <tr><th>連続勤務の上限（日）</th><td><input type="number" id="sMaxConsec" min="1" max="14"> <span class="muted">夜勤・明けも勤務日として数えます</span></td></tr>
       <tr><th>夜勤の連続の上限（回）</th><td><input type="number" id="sMaxNightRun" min="1" max="7"> <span class="muted">休みをはさまずに夜勤を続けて入れるのはこの回数まで（例：2なら B→C→B→C まで。B→C のように「翌日に必ず入る勤務」でつながる組は1回）</span></td></tr>
+      <tr><th>単発勤務の上限（回／月）</th><td><input type="number" id="sMaxSingle" min="0" max="31"> <span class="muted">「休み・勤務・休み」のように1日だけの勤務（単発勤務）を、1人あたり月にこの回数までにします（既定1回。0にするとできるだけ入れません。希望・手で入れた勤務、パート・派遣・夜専は対象外）</span></td></tr>
       <tr><th>連休の上限（日）</th><td><input type="number" id="sMaxOffRun" min="1" max="14"> <span class="muted">自動作成で、公休・休みを続けて入れるのはこの日数まで（希望休や手で入れた休みを含む連休は対象外）</span></td></tr>
       <tr><th>公休数の既定値</th><td><input type="number" id="sOff" min="0" max="31" placeholder="自動"> <span class="muted" id="sOffAuto"></span></td></tr>
       <tr><th>夜勤回数上限の既定値</th><td><input type="number" id="sNightMax" min="0" max="31"> <span class="muted">全員共通の回数です。<b>人ごとに変える</b>ときは、職員タブの「夜勤上限」欄にその人の回数を入れます（空欄の人だけこの既定値になります）。準夜→深夜のように翌日に続けて入る夜勤は、あわせて<b>1回</b>と数えます。</span></td></tr>
@@ -859,6 +860,7 @@ function buildCtx(state, ym, opts) {
     holCap: !!st.holCap,   // 休日の日勤は必要人数まで（多く入れない）
     // 時短・半日：その人に日勤の代わりに入れる勤務と、日勤の必要人数での数え方（1人／0.5人）
     dayOf: dayOfP, noOff: noOffOf, blocked, weekNo, weekLen, weekTarget,
+    maxSingle: st.maxSingle == null || st.maxSingle === '' ? 1 : Math.max(0, Number(st.maxSingle) || 0),   // 単発勤務（休・勤務・休）の上限（回／月）
     maxOffRun: st.maxOffRun == null ? 3 : Math.max(1, Number(st.maxOffRun) || 3),   // 希望のない連休の上限
     maxNightRun: st.maxNightRun == null ? 2 : Math.max(1, Number(st.maxNightRun) || 2),   // 夜勤の連続の上限（回）
     nightNext: new Set(st.shifts.filter(s => s.night && s.next).map(s => s.next)),        // 夜勤の翌日に続く勤務（夜勤明けなど）
@@ -1123,6 +1125,21 @@ function evaluate(ctx, G, fast) {
         R && R.push({ lv: 'warn', pid: p.id, d: Math.max(0, i - L), msg: `${p.name}：${Math.max(1, i - L + 1)}日から${len}連休（希望のない連休は${ctx.maxOffRun}日まで）` });
       }
       i = j;
+    }
+  }
+  // 単発勤務（休み・勤務・休み の1日だけの勤務）：1人あたり上限（既定1回）まで。自動で入れた勤務だけ数える
+  if (ctx.maxSingle != null) for (const p of staff) {
+    if (ctx.noOff && ctx.noOff(p)) continue;
+    const row = G[p.id] || [], prev = (ctx.prev && ctx.prev[p.id]) || [], base = (ctx.base && ctx.base[p.id]) || [], L = prev.length, full = prev.concat(row);
+    const work = c => !!c && !!S[c] && S[c].kind === 'work', rest = c => !!c && !!S[c] && S[c].kind !== 'work';
+    const hits = [];
+    for (let d = 0; d < N - 1; d++) {
+      if (base[d] !== '' || !work(row[d]) || S[row[d]].night) continue;
+      if (rest(full[L + d - 1]) && rest(row[d + 1])) hits.push(d);
+    }
+    if (hits.length > ctx.maxSingle) {
+      score += (hits.length - ctx.maxSingle) * 200;
+      R && R.push({ lv: 'warn', pid: p.id, d: hits[ctx.maxSingle], msg: `${p.name}：単発勤務（休み・勤務・休み）が${hits.length}回（${hits.map(d => d + 1).join('・')}日。${ctx.maxSingle}回まで）` });
     }
   }
   // 「週に○回」のパート・派遣・夜専：週ごとの勤務（夜専は夜勤）の回数が目標とずれていないか
@@ -2688,7 +2705,7 @@ $('bulkAdd').onclick = () => {
 function renderSettings() {
   const st = state.settings;
   renderHouse();
-  $('sWard').value = st.ward || ''; $('sAdmin').value = st.adminName || ''; $('sMaxConsec').value = st.maxConsec; $('sMaxOffRun').value = st.maxOffRun == null ? 3 : st.maxOffRun; $('sMaxNightRun').value = st.maxNightRun == null ? 2 : st.maxNightRun; $('sOff').value = st.offDefault;
+  $('sWard').value = st.ward || ''; $('sAdmin').value = st.adminName || ''; $('sMaxConsec').value = st.maxConsec; $('sMaxOffRun').value = st.maxOffRun == null ? 3 : st.maxOffRun; $('sMaxSingle').value = st.maxSingle == null || st.maxSingle === '' ? 1 : st.maxSingle; $('sMaxNightRun').value = st.maxNightRun == null ? 2 : st.maxNightRun; $('sOff').value = st.offDefault;
   $('sNightMax').value = st.nightMaxDefault; $('sSat').checked = !!st.satHoliday; $('sSubRow').checked = st.subRow !== false;
   document.querySelectorAll('input[name=sSatColor]').forEach(r => r.checked = r.value === (st.satColor === 'red' ? 'red' : 'blue')); $('sAttempts').value = st.attempts;
   document.querySelectorAll('input[name=sHolCap]').forEach(r => r.checked = r.value === (st.holCap ? 'cap' : 'min'));
@@ -2799,6 +2816,7 @@ const bindSetting =(id, key, fn) => $(id).onchange = () => { state.settings[key]
 bindSetting('sWard', 'ward', e => e.value.trim() || wardName(state));
 $('sWard').addEventListener('change', () => renderWardSel());
 bindSetting('sMaxConsec', 'maxConsec', e => Math.max(1, Number(e.value) || 5));
+bindSetting('sMaxSingle', 'maxSingle', e => e.value === '' ? 1 : Math.max(0, Number(e.value) || 0));
 bindSetting('sMaxOffRun', 'maxOffRun', e => Math.max(1, Number(e.value) || 3));
 bindSetting('sMaxNightRun', 'maxNightRun', e => Math.max(1, Number(e.value) || 2));
 bindSetting('sOff', 'offDefault', e => e.value === '' ? '' : Math.max(0, Number(e.value)));
