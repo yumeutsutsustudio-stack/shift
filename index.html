@@ -767,10 +767,10 @@ function buildCtx(state, ym, opts) {
   }
   const base = {};
   for (const p of staff) base[p.id] = mon.cells[p.id].map((c, i) => ((mon.locks[p.id][i] || (opts && opts.keepAll)) && S[c]) ? c : '');
-  const wish = mon.wish || {};          // 希望休は（手入力で固定したセル以外で）優先
+  const wish = mon.wish || {};          // 希望休が優先（希望のあとで勤務表を手直ししたセルだけは手直しが優先）
   for (const p of staff) for (const d in (wish[p.id] || {})) {
     const w = wish[p.id][d], i = Number(d);
-    if (w && S[w.code] && i < N && !(mon.locks[p.id][i] && S[mon.cells[p.id][i]])) base[p.id][i] = w.code;
+    if (w && S[w.code] && i < N && wishWins(mon, p.id, i)) base[p.id][i] = w.code;
   }
   // 時短・半日の人は、日勤の代わりにその人の勤務
   // ただし、曜日の決まりでその勤務を曜日指定している人（例：水・金だけD）は、その曜日だけ。ほかの日は通常の日勤
@@ -1377,6 +1377,11 @@ function migrateWard() {
     if (Number(state.settings.nightMaxDefault) === 12 && contNightCodes(state.settings.shifts).size) state.settings.nightMaxDefault = 6;
     state.nightCnt1 = true;
   }
+  // 希望を勤務表に自動反映するようにしたので、未確定の月は今ある希望を勤務表に書き込む（1回だけ）
+  if (!state.wishSyncV1) {
+    for (const ym in state.months || {}) { const mon = state.months[ym]; if (mon && mon.wish && mon.cells && mon.locks && !(mon.versions || []).length) syncWish(mon); }
+    state.wishSyncV1 = true;
+  }
 }
 // ===== 院内様式（病院ごとの勤務の種類・必要人数を登録して呼び出す。全病棟で共通、root.house に保存） =====
 const HOUSE_TYPE = 'nurseShiftTool_houseStyle_v1';
@@ -1655,7 +1660,7 @@ const who = () => state.settings.adminName || '管理者';
 const onShiftTab = () => $('tab-shift').classList.contains('on');
 const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
 function findLastIdx(a, f) { for (let i = a.length - 1; i >= 0; i--) if (f(a[i])) return i; return -1; }
-function monSnap(mon) { return JSON.stringify({ cells: mon.cells, locks: mon.locks, prev: mon.prev, wish: mon.wish, hol: mon.hol, red: mon.red || {} }); }
+function monSnap(mon) { return JSON.stringify({ cells: mon.cells, locks: mon.locks, lockAt: mon.lockAt || {}, prev: mon.prev, wish: mon.wish, hol: mon.hol, red: mon.red || {} }); }
 function begin(label) { return { label, ym: state.cur, before: monSnap(ensureMonth(state.cur)) }; }
 function commit(tx) {
   const mon = ensureMonth(tx.ym);
@@ -1696,8 +1701,28 @@ $('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
 // 1セルへの手入力（固定にする）
 function setCell(mon, pid, d, code) {
   if (code === '__sel') return;
-  if (code === '__unlock') { mon.locks[pid][d] = false; return; }
+  mon.lockAt = mon.lockAt || {}; mon.lockAt[pid] = mon.lockAt[pid] || {};
+  if (code === '__unlock') { mon.locks[pid][d] = false; delete mon.lockAt[pid][d]; return; }
   mon.cells[pid][d] = code; mon.locks[pid][d] = code !== '';
+  if (code !== '') mon.lockAt[pid][d] = Date.now(); else delete mon.lockAt[pid][d];
+}
+// 希望を勤務表に反映する。希望より「あとで」勤務表で手直ししたセルだけは手直しを残す（それ以外は希望が優先）
+function wishWins(mon, pid, d) {
+  const w = ((mon.wish || {})[pid] || {})[d];
+  if (!w || !mon.cells[pid] || d >= mon.cells[pid].length) return false;
+  const c = mon.cells[pid][d], at = ((mon.lockAt || {})[pid] || {})[d];
+  if (mon.locks[pid][d] && c !== '' && c !== w.code && at && at > (w.ts || 0)) return false;
+  return true;
+}
+function syncWish(mon) {
+  let n = 0;
+  for (const pid in mon.wish || {}) for (const k in mon.wish[pid]) {
+    const d = Number(k);
+    if (!mon.cells[pid] || !mon.locks[pid] || !wishWins(mon, pid, d)) continue;
+    const code = mon.wish[pid][k].code;
+    if (mon.cells[pid][d] !== code || !mon.locks[pid][d]) { mon.cells[pid][d] = code; mon.locks[pid][d] = true; n++; }
+  }
+  return n;
 }
 function quickPaint(td) {
   const mon = state.months[state.cur], pid = td.dataset.p, b = state.brush;
@@ -1965,6 +1990,7 @@ function runGenerate(label, opts, prep) {
     try {
       const tx = begin(label);
       if (prep) prep(mon);
+      syncWish(mon);   // 希望はいつも勤務表に反映（希望のあとで手直ししたセルを除く）
       const ctx = buildCtx(state, state.cur, opts);
       const best = generate(ctx, Number(state.settings.attempts) || 400, 8000);
       for (const p of state.staff) mon.cells[p.id] = best.G[p.id];
@@ -2358,12 +2384,9 @@ $('wishImport').onclick = () => {
       mon.wish[p.id] = mon.wish[p.id] || {}; mon.wish[p.id][d] = { code: v, at: nowStr(), ts: Date.now() }; n++;
     }
   }
-  // 取り込んだ希望を、そのまま勤務表にも書き込む（前に入っていた記号・固定より希望を優先）
-  let reflected = false;
-  if (n && confirm(`${n}件の希望を取り込みました。\n\n勤務表にもこの希望を書き込みますか？\n（その日に入っている勤務は希望で上書きされ、固定になります。「キャンセル」なら希望休だけに入ります）`)) {
-    for (const id in mon.wish) for (const d in mon.wish[id]) if (mon.cells[id]) { mon.cells[id][d] = mon.wish[id][d].code; mon.locks[id][d] = true; }
-    reflected = true;
-  }
+  // 取り込んだ希望は、そのまま勤務表にも書き込む（前に入っていた記号・固定より希望を優先）
+  const reflected = n > 0;
+  if (reflected) syncWish(mon);
   commit(tx); renderWish(); renderGrid();
   const how = colDay ? '見出しの日付に合わせて取り込みました。' : skip ? `見出しの日付がないため、氏名の右の${skip}列（夜勤の有無など）を飛ばし、その次の列を1日として取り込みました。` : '見出しの日付がないため、氏名の右の列を1日として取り込みました。';
   alert(`${n}件の希望を取り込みました。` + (reflected ? '勤務表にも書き込みました。' : n ? '（勤務表には、自動作成か「希望を勤務表に反映する」で入ります）' : '') + `\n${how}` + (notFound.length ? `\n職員に見つからない名前：${notFound.join('、')}` : '') + (bad ? `\n読み取れない記号が ${bad}か所ありました（取り込んでいません）。` : '') + '\n日付がずれていないか、希望休カレンダーで確認してください。');
