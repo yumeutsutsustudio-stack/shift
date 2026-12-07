@@ -284,7 +284,7 @@
       <b>勤務表の印の見かた</b>
       <ul>
         <li><table class="g"><tr><td class="cell lk">日</td></tr></table><span><b>右上のオレンジ</b>＝手で入れたセル（固定）。自動作成しても変わりません</span></li>
-        <li><table class="g"><tr><td class="cell wi">休</td></tr></table><span><b>左下の青い丸</b>＝希望休の日。希望が勤務表に入ります</span></li>
+        <li><table class="g"><tr><td class="cell wi">休</td></tr></table><span><b>左下の青い丸</b>＝希望休の日。希望が勤務表に入り、自動作成しても変わりません</span></li>
         <li><table class="g"><tr><td class="cell wi wng">日</td></tr></table><span><b>内側の赤い細い枠</b>＝希望と違う勤務になっている日</span></li>
         <li><table class="g"><tr><td class="cell bad">夜</td></tr></table><span><b>赤い太枠</b>＝決まりに合っていない日（チェック結果を見てください）</span></li>
         <li><table class="g"><tr><td class="cell chg">日</td></tr></table><span><b>緑の枠</b>＝確定したあとに変えた日</span></li>
@@ -1557,7 +1557,8 @@ function renderGrid() {
       const wp = mon.wish[p.id] || {};
       for (let d = 0; d < N; d++) {
         const c = mon.cells[p.id][d], s = shiftOf(c), lk = mon.locks[p.id][d], w = wp[d];
-        const cls = ['cell', lk ? 'lk' : '', c.length > 1 ? 'lg' : '', bad.has(p.id + '_' + d) ? 'bad' : '',
+        // 希望どおりの日は青い丸だけ（希望も固定として扱うが、オレンジの印は手で入れたセルだけに出す）
+        const cls = ['cell', lk && !(w && c === w.code) ? 'lk' : '', c.length > 1 ? 'lg' : '', bad.has(p.id + '_' + d) ? 'bad' : '',
           w ? 'wi' : '', w && c !== w.code ? 'wng' : '', evMark[p.id + '_' + (d + 1)] ? 'ev' : '', diffBase && (diffBase[p.id] || [])[d] !== undefined && (diffBase[p.id] || [])[d] !== c ? 'chg' : ''].join(' ');
         const cb = colBg(ctx.days[d]);
         h += `<td class="${cls}" data-p="${p.id}" data-d="${d}" data-cb="${cb}" style="background:${cellBg(c, cb)};color:${shiftFg(c)}"${w ? ` title="希望：${esc(w.code)}"` : ''}>${c ? esc(c) : (w ? `<span class="ghost">${esc(w.code)}</span>` : '')}</td>`;
@@ -1754,7 +1755,8 @@ function quickPaint(td) {
     if (wishBlocks(mon, pid, d, b)) { toast('希望の日は変えませんでした。変えるときは、そのセルを選んで右クリック（またはキー入力）してください'); return; }
     setCell(mon, pid, d, b);
     if (b === '__unlock') { td.classList.remove('lk'); return; }
-    td.classList.toggle('lk', b !== '');
+    const w = ((mon.wish || {})[pid] || {})[d];
+    td.classList.toggle('lk', b !== '' && !(w && w.code === b));   // 希望どおりの日はオレンジを出さない
   }
   td.textContent = b; td.style.background = cellBg(b, td.dataset.cb); td.style.color = shiftFg(b);
 }
