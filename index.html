@@ -29,8 +29,8 @@
   .card{background:#fff;border:1px solid var(--bd);border-radius:8px;padding:12px 14px;margin-bottom:12px}
   .card h2{font-size:15px;margin:0 0 10px}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  button.b{border:1px solid var(--bd);background:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:13px}
-  button.b:hover{background:#eef3fd}
+  button.b,label.b{border:1px solid var(--bd);background:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:13px}
+  button.b:hover,label.b:hover{background:#eef3fd}
   button.p{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:bold}
   button.p:hover{background:#255bb8}
   button.d{color:var(--err)}
@@ -100,6 +100,7 @@
   .evtbl .mem .dchk{color:#16743f;font-size:12px}
   .evtbl .mem .g{font-weight:bold;margin-top:4px;color:var(--sub)}
   table.g td.wi::before{content:"";position:absolute;left:2px;bottom:2px;width:6px;height:6px;border-radius:50%;background:#1f5fd0}
+  table.g td.wi.wpaint::before{display:none}   /* 印刷で希望の日を色で塗るときは青い丸を出さない */
   table.g td.wng{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 3px var(--err)}
   table.g td .ghost{color:#8fa9dd;font-weight:normal}
   body.pmode table.g td .ghost{display:none}
@@ -196,6 +197,19 @@
   body.pmode table.g td.sel{filter:none}
   body.pmode table.g thead th{position:static}
   body.pmode table.g .c0,body.pmode table.g .cn,body.pmode table.g .c1,body.pmode table.g .c2{position:static}
+  /* 印刷：表の下（左に勤務の時間帯、右に押印欄） */
+  table.g tr.pfoot{display:none}
+  body.pmode table.g tr.pfoot{display:table-row}
+  body.pmode table.g tr.pfoot > td{border:none!important;height:auto;text-align:left;padding:6px 0 0;background:#fff}
+  table.g .pf{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+  table.g .pf .tm{font-size:11px;white-space:normal;line-height:1.5}
+  table.g table.stamp{border-collapse:collapse;flex:none;table-layout:fixed}
+  body.pmode table.g table.stamp th,body.pmode table.g table.stamp td{border:1px solid #4b5260!important;width:72px;min-width:72px;height:18px;font-size:11px;background:#fff;position:static}
+  body.pmode table.g table.stamp td{height:50px}
+  /* 委員会の行の右に入れる押印欄（列の幅に合わせる） */
+  body.pmode table.g tr.evr td.evst{padding:4px;vertical-align:top;min-width:0;background:#fff}
+  body.pmode table.g td.evst table.stamp{width:100%;table-layout:fixed}   /* 押印欄の幅をそろえる */
+  body.pmode table.g td.evst table.stamp th,body.pmode table.g td.evst table.stamp td{width:auto;min-width:0;padding:0 2px}
   @media print{
     body{background:#fff}
     header,.noprint,main section:not(.on){display:none!important}
@@ -370,7 +384,20 @@
     <div id="eventTable"></div>
     <div class="row" style="margin-top:10px">
       <button class="b p" id="addEvent">＋ 委員会・行事を追加</button>
+      <button class="b" id="evCopyOpen" title="この病棟の委員会・行事を、ほかの病棟にもコピーします">他の病棟に引き継ぐ</button>
       <span class="muted" id="eventMonthNote"></span>
+    </div>
+    <div id="evCopyPanel" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#fafbfd">
+      <div style="font-weight:bold;margin-bottom:6px">この病棟の委員会・行事を他の病棟に引き継ぐ</div>
+      <div class="muted" style="margin-bottom:8px">名称・日程・日祝に当たったときの扱い・時間・出席者の勤務・有効をコピーします。<b>出席者は病棟ごとに違うので引き継ぎません</b>（引き継ぎ先で選んでください）。<br>引き継ぎ先に<b>同じ名称</b>があるときは、その日程・時間などを上書きします（出席者はそのまま）。ないときは追加します。</div>
+      <div style="display:flex;gap:24px;flex-wrap:wrap">
+        <div><div class="muted">引き継ぐもの</div><div id="evCopyEvents"></div></div>
+        <div><div class="muted">引き継ぎ先の病棟</div><div id="evCopyWards"></div></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="b p" id="evCopyRun">引き継ぐ</button>
+        <button class="b" id="evCopyClose">閉じる</button>
+      </div>
     </div>
   </div>
 </section>
@@ -423,6 +450,10 @@
         <label style="margin-left:12px"><input type="radio" name="sSatColor" value="red"> <span style="color:#d02020;font-weight:bold">赤</span></label>
         <span class="muted">勤務表・希望休・印刷・Excelの日付の色です（祝日の土曜日は赤。勤務表の土曜日の日付を右クリックすると、その日だけ赤／青を切り替えられます）</span></td></tr>
       <tr><th>印刷・Excelの下段</th><td><label><input type="checkbox" id="sSubRow"> 各職員の下に記入用の空き行を入れる（2段組み）</label></td></tr>
+      <tr><th>Excel・印刷（作成用）の希望の色</th><td><label style="margin-right:10px"><input type="checkbox" id="sWishFill"> 希望の日に色をつける</label><input type="color" id="sWishColor" style="width:48px;height:28px;padding:1px;vertical-align:middle"> <button class="b" id="sWishColorReset" type="button">黄色に戻す</button>
+        <span class="muted">作成用のExcelと印刷で、希望の日の下段のセルをこの色で塗ります（下段を入れない設定のときは、上段のセルをこの色で塗ります）。チェックを外すと色をつけません</span></td></tr>
+      <tr><th>印刷・Excelの押印欄</th><td><input id="sStamps" style="width:300px" placeholder="空欄なら押印欄を出しません">
+        <span class="muted">表の右下に入れる押印欄の役職を「,」で区切って入力します（左から順に並びます）。勤務の時間帯は「勤務の種類」の表の「時間帯」に入力すると、表の左下に並びます</span></td></tr>
       <tr><th>土曜日の配置</th><td><label><input type="checkbox" id="sSat"> 土曜日も休日（日祝）の必要人数にする</label></td></tr>
       <tr><th>休日の日勤の人数</th><td>
         <label><input type="radio" name="sHolCap" value="min"> 必要人数<b>以上</b>（多くてもよい）</label>
@@ -735,7 +766,47 @@ function buildDays(y, m, satHoliday, overrides, reds) {
 
 // 委員会・行事の日程（毎月の決まりから、その月の日付を求める）
 // rule: {type:'nth', n:1..5 or -1(最終), w:0..6} / {type:'weekly', ws:[曜日]} / {type:'day', d:日} / {type:'once', ym:'2026-12', days:[日]}
-function eventDays(ev, y, m) {
+// 日祝に当たったとき（holMove）：'keep'＝そのまま / 'none'＝その回はなし / 'nextWeek'・'prevWeek'＝翌週・前週の同じ曜日 /
+//   'nextDay'・'prevDay'＝次の・前の平日 / 'wday'＝同じ週（月〜日）の別の曜日（holW）。移した先も日祝なら、さらに先（前）へずらす
+const HOL_MOVES = [['keep', 'そのまま行う'], ['nextWeek', '翌週の同じ曜日'], ['prevWeek', '前週の同じ曜日'], ['nextDay', '次の平日'], ['prevDay', '前の平日'], ['wday', '同じ週の別の曜日'], ['none', 'その回は中止']];
+const _holCache = {};
+function isSunHol(dt) { const y = dt.getFullYear(); const hs = _holCache[y] || (_holCache[y] = jpHolidays(y)); return dt.getDay() === 0 || hs.has((dt.getMonth() + 1) + '-' + dt.getDate()); }
+function isWeekday(dt) { return dt.getDay() !== 6 && !isSunHol(dt); }
+function holMoveOf(ev) { return (ev.rule || {}).type === 'once' ? 'keep' : (ev.holMove || 'keep'); }
+function moveEventDate(ev, dt) {
+  const mv = holMoveOf(ev);
+  if (mv === 'keep' || !isSunHol(dt)) return dt;
+  if (mv === 'none') return null;
+  const add = (x, n) => new Date(x.getFullYear(), x.getMonth(), x.getDate() + n);
+  let t = null;
+  if (mv === 'nextWeek' || mv === 'prevWeek') {
+    const step = mv === 'nextWeek' ? 7 : -7;
+    t = add(dt, step); for (let i = 0; i < 4 && isSunHol(t); i++) t = add(t, step);
+    if (isSunHol(t)) t = null;
+  } else if (mv === 'nextDay' || mv === 'prevDay' || mv === 'wday') {
+    let step = mv === 'prevDay' ? -1 : 1;
+    if (mv === 'wday') { const mon = add(dt, -((dt.getDay() + 6) % 7)); t = add(mon, (Number(ev.holW ?? 1) + 6) % 7); if (isWeekday(t)) return t; }
+    else t = add(dt, step);
+    for (let i = 0; i < 14 && !isWeekday(t); i++) t = add(t, step);
+  }
+  return t && isWeekday(t) ? t : dt;   // 見つからないときは元の日のまま
+}
+// その月の日付と、日祝で移したときの元の日（from）
+function eventDayInfo(ev, y, m) {
+  const out = new Map();
+  for (let k = -1; k <= 1; k++) {       // 前月・翌月の回が、移した結果この月に入ることもある
+    const dt0 = new Date(y, m - 1 + k, 1), yy = dt0.getFullYear(), mm = dt0.getMonth() + 1;
+    for (const d of eventDaysRaw(ev, yy, mm)) {
+      const o = new Date(yy, mm - 1, d), t = moveEventDate(ev, o);
+      if (!t || t.getFullYear() !== y || t.getMonth() !== m - 1) continue;
+      const nd = t.getDate();
+      if (!out.has(nd) || out.get(nd).from) out.set(nd, { d: nd, from: t.getTime() === o.getTime() ? null : o });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.d - b.d);
+}
+function eventDays(ev, y, m) { return eventDayInfo(ev, y, m).map(x => x.d); }
+function eventDaysRaw(ev, y, m) {
   const r = ev.rule || {}, dim = new Date(y, m, 0).getDate(), out = [];
   if (r.type === 'nth') {
     const list = []; for (let d = 1; d <= dim; d++) if (new Date(y, m - 1, d).getDay() === Number(r.w)) list.push(d);
@@ -1562,6 +1633,8 @@ function renderGrid() {
   // 下段ありのときは種別・番号・氏名・夜勤の有無を上下2段の結合セルにする。
   // 下段は印刷のときだけ見えるので、結合も印刷のときだけ（画面で結合すると隠れた下段の分だけ行がずれるため）
   const subOn = state.settings.subRow !== false && document.body.classList.contains('pmode');
+  // 印刷（作成用）でも Excel と同じく希望の日を希望の色で塗る：下段ありなら下段、なしなら上段
+  const wishPaint = document.body.classList.contains('pmode') && state.outMode !== 'submit' && state.settings.wishFill !== false;
   for (const g of viewGroups()) {
     const mem = gMembers(ctx, g); if (!mem.length) continue;
     h += `<tr class="grp"><td colspan="${colspan}">${g.label}（${mem.length}名）</td></tr>`;
@@ -1576,9 +1649,9 @@ function renderGrid() {
         const c = mon.cells[p.id][d], s = shiftOf(c), lk = mon.locks[p.id][d], w = wp[d];
         // 希望どおりの日は青い丸だけ（希望も固定として扱うが、オレンジの印は手で入れたセルだけに出す）
         const cls = ['cell', lk && !(w && c === w.code) ? 'lk' : '', c.length > 1 ? 'lg' : '', bad.has(p.id + '_' + d) ? 'bad' : '',
-          w ? 'wi' : '', w && c !== w.code ? 'wng' : '', evMark[p.id + '_' + (d + 1)] ? 'ev' : '', diffBase && (diffBase[p.id] || [])[d] !== undefined && (diffBase[p.id] || [])[d] !== c ? 'chg' : ''].join(' ');
+          w ? 'wi' : '', w && wishPaint ? 'wpaint' : '', w && c !== w.code ? 'wng' : '', evMark[p.id + '_' + (d + 1)] ? 'ev' : '', diffBase && (diffBase[p.id] || [])[d] !== undefined && (diffBase[p.id] || [])[d] !== c ? 'chg' : ''].join(' ');
         const cb = colBg(ctx.days[d]);
-        h += `<td class="${cls}" data-p="${p.id}" data-d="${d}" data-cb="${cb}" style="background:${cellBg(c, cb)};color:${shiftFg(c)}"${w ? ` title="希望：${esc(w.code)}"` : ''}>${c ? esc(c) : (w ? `<span class="ghost">${esc(w.code)}</span>` : '')}</td>`;
+        h += `<td class="${cls}" data-p="${p.id}" data-d="${d}" data-cb="${cb}" style="background:${w && wishPaint && !subOn ? wishColor() : cellBg(c, cb)};color:${shiftFg(c)}"${w ? ` title="希望：${esc(w.code)}"` : ''}>${c ? esc(c) : (w ? `<span class="ghost">${esc(w.code)}</span>` : '')}</td>`;
       }
       const st = ev.stats[p.id], rest = isNightOnly(p) || st.empty ? 0 : st.target - st.off;
       h += `<td class="sm ${rest < 0 ? 'ng' : ''}" title="公休の残り（目標 ${st.target}日 − 実際 ${st.off}日）">${rest ? rest : ''}</td>`;
@@ -1586,7 +1659,7 @@ function renderGrid() {
       for (const a of aggs) h += `<td class="sm ag">${st.empty === N ? '' : fmtAgg(a, st.agg[a])}</td>`;
       h += `<td class="sm mk ${st.nights > st.nightMax ? 'ng' : ''}">${p.night ? st.nights + '/' + st.nightMax : '-'}</td></tr>`;
       // 記入用の下段（印刷・Excelのみ）
-      if (subOn) h += `<tr class="subrow"><td class="pvb"></td><td class="pvb"></td><td class="pvb"></td>${ctx.days.map(day => { const cb = colBg(day); return `<td${cb ? ` style="background:${cb}"` : ''}></td>`; }).join('')}${'<td class="sm"></td>'.repeat(sumN - 1)}<td class="sm mk"></td></tr>`;
+      if (subOn) h += `<tr class="subrow"><td class="pvb"></td><td class="pvb"></td><td class="pvb"></td>${ctx.days.map((day, d) => { const cb = wishPaint && wp[d] ? wishColor() : colBg(day); return `<td${cb ? ` style="background:${cb}"` : ''}></td>`; }).join('')}${'<td class="sm"></td>'.repeat(sumN - 1)}<td class="sm mk"></td></tr>`;
     }
   }
   // 集計
@@ -1614,10 +1687,16 @@ function renderGrid() {
       const list = ctx.evts.filter(x => x.days.includes(d + 1)), cb = colBg(ctx.days[d]);
       h += `<td class="evd"${cb ? ` style="background:${cb}"` : ''}${list.length ? ` title="${esc(list.map(x => x.ev.name + (x.ev.time ? ' ' + x.ev.time : '')).join('\n'))}"` : ''}><div class="evw">${list.map(x => `<div class="evv">${esc(x.ev.name)}</div>`).join('')}</div></td>`;
     }
-    h += `<td class="evm" colspan="${sumN}">${ctx.evts.map(x => evDetail(x.ev, x.days)).map(t => `<div>${esc(t)}</div>`).join('')}</td></tr>`;
+    // 画面：委員会の説明。印刷：説明は出さず、この位置に押印欄
+    h += document.body.classList.contains('pmode')
+      ? `<td class="evm evst" colspan="${sumN}">${stampHtml()}</td></tr>`
+      : `<td class="evm" colspan="${sumN}">${ctx.evts.map(x => evDetail(x.ev, x.days)).map(t => `<div>${esc(t)}</div>`).join('')}</td></tr>`;
   }
   const nurseH = ctx.staff.filter(p => p.job === '看護師' || p.job === '准看護師').reduce((a, p) => a + (ev.stats[p.id].hours || 0), 0);
   h += `<tr class="foot"><td colspan="${colspan}">看護職員（看護師・准看護師）の月延べ勤務時間数：<b>${nurseH.toFixed(1)}</b> 時間</td></tr>`;
+  // 印刷のときだけ：左下に勤務の時間帯。押印欄は委員会の行の右（委員会がない月だけ、ここの右下）
+  { const tt = shiftTimeText(), st = ctx.evts.length ? '' : stampHtml();
+    if (tt || st) h += `<tr class="pfoot"><td colspan="${colspan}"><div class="pf"><div class="tm">${esc(tt)}</div>${st}</div></td></tr>`; }
   h += '</tbody></table>';
   const wrap = $('gridwrap'), sx = wrap.scrollLeft, sy = wrap.scrollTop;
   wrap.innerHTML = h; wrap.scrollLeft = sx; wrap.scrollTop = sy;
@@ -1656,6 +1735,11 @@ function aggCols() { const out = []; for (const sh of state.settings.shifts) if 
 function aggIsLeave(a) { return state.settings.shifts.some(sh => sh.agg === a && sh.kind === 'leave'); }
 function fmtAgg(a, v) { v = v || 0; return aggIsLeave(a) ? v.toFixed(1) : String(v); }
 function cellBg(code, cb) { const sh = shiftOf(code); return sh && !isWhite(sh.color) ? sh.color : (cb || '#fff'); }
+// 印刷・Excelの表の下：勤務の時間帯の一覧（例「E→13:15~17:00」）と、右下の押印欄
+const STAMPS_DEFAULT = '院長,看護部長,副看護部長,看護師長';
+function stampList() { const v = state.settings.stamps; return (v == null ? STAMPS_DEFAULT : v).split(/[,、，]/).map(s => s.trim()).filter(Boolean); }
+function stampHtml() { const sl = stampList(); return sl.length ? `<table class="stamp"><tr>${sl.map(s => `<th>${esc(s)}</th>`).join('')}</tr><tr>${sl.map(() => '<td></td>').join('')}</tr></table>` : ''; }
+function shiftTimeText() { return state.settings.shifts.filter(s => (s.span || '').trim()).map(s => `${s.code}→${s.span.trim()}`).join('　'); }
 // 委員会の説明（日付・時間・出席者）
 function evDetail(e, days) {
   const dm = dayMembersOf(e), names = (e.members || []).map(id => { const p = state.staff.find(q => q.id === id); return p ? p.name + (dayModeOf(e) === 'each' && dm.includes(id) ? '(日)' : '') : null; }).filter(Boolean);
@@ -2705,8 +2789,8 @@ $('bulkAdd').onclick = () => {
 function renderSettings() {
   const st = state.settings;
   renderHouse();
-  $('sWard').value = st.ward || ''; $('sAdmin').value = st.adminName || ''; $('sMaxConsec').value = st.maxConsec; $('sMaxOffRun').value = st.maxOffRun == null ? 3 : st.maxOffRun; $('sMaxSingle').value = st.maxSingle == null || st.maxSingle === '' ? 1 : st.maxSingle; $('sMaxNightRun').value = st.maxNightRun == null ? 2 : st.maxNightRun; $('sOff').value = st.offDefault;
-  $('sNightMax').value = st.nightMaxDefault; $('sSat').checked = !!st.satHoliday; $('sSubRow').checked = st.subRow !== false;
+  $('sWard').value = st.ward || ''; $('sStamps').value = stampList().join(','); $('sAdmin').value = st.adminName || ''; $('sMaxConsec').value = st.maxConsec; $('sMaxOffRun').value = st.maxOffRun == null ? 3 : st.maxOffRun; $('sMaxSingle').value = st.maxSingle == null || st.maxSingle === '' ? 1 : st.maxSingle; $('sMaxNightRun').value = st.maxNightRun == null ? 2 : st.maxNightRun; $('sOff').value = st.offDefault;
+  $('sNightMax').value = st.nightMaxDefault; $('sSat').checked = !!st.satHoliday; $('sSubRow').checked = st.subRow !== false; $('sWishColor').value = wishColor(); $('sWishFill').checked = st.wishFill !== false; $('sWishColor').disabled = $('sWishColorReset').disabled = st.wishFill === false;
   document.querySelectorAll('input[name=sSatColor]').forEach(r => r.checked = r.value === (st.satColor === 'red' ? 'red' : 'blue')); $('sAttempts').value = st.attempts;
   document.querySelectorAll('input[name=sHolCap]').forEach(r => r.checked = r.value === (st.holCap ? 'cap' : 'min'));
   ensureMonth(state.cur);
@@ -2714,7 +2798,7 @@ function renderSettings() {
   $('sOffAuto').textContent = `空欄なら土日祝の日数（${ctx.y}年${ctx.m}月は ${ctx.autoOff}日）`;
   // 勤務の種類
   const dcode = (st.shifts.find(s => s.kind === 'work' && s.auto && !s.night && !s.next) || {}).code;
-  let h = '<table class="t"><tr><th>記号</th><th>名称</th><th>文字色</th><th>背景色</th><th>時間(h)</th><th>集計の列</th><th>種別</th><th>夜勤回数に数える</th><th>翌日に必ず入る勤務</th><th>翌日に禁止の勤務</th><th>自動で割当</th><th title="時短・半日勤務などを、日勤の必要人数に何人として数えるか">日勤の人数に<br>数える</th><th></th></tr>';
+  let h = '<table class="t"><tr><th>記号</th><th>名称</th><th>文字色</th><th>背景色</th><th>時間(h)</th><th title="印刷・Excelの表の下に「記号→時間帯」で並べます。空欄なら出しません">時間帯<br><span style="font-size:10px">（印刷・Excelの下に表示）</span></th><th>集計の列</th><th>種別</th><th>夜勤回数に数える</th><th>翌日に必ず入る勤務</th><th>翌日に禁止の勤務</th><th>自動で割当</th><th title="時短・半日勤務などを、日勤の必要人数に何人として数えるか">日勤の人数に<br>数える</th><th></th></tr>';
   const tgt = new Set(st.shifts.filter(s => s.next).map(s => s.next));   // 夜勤明けなど、翌日に続く勤務
   st.shifts.forEach((s, i) => {
     const canAs = s.kind === 'work' && !s.night && s.code !== dcode && !s.auto && !s.next && !tgt.has(s.code);
@@ -2724,6 +2808,7 @@ function renderSettings() {
       <td><input type="color" data-f="fg" value="${esc(s.fg || '#222222')}"></td>
       <td><input type="color" data-f="color" value="${esc(s.color)}"></td>
       <td><input type="number" data-f="hours" value="${esc(s.hours)}" min="0" max="24" step="0.5" style="width:56px"></td>
+      <td><input data-f="span" value="${esc(s.span || '')}" style="width:100px" placeholder="例: 8:30~17:00"></td>
       <td><input data-f="agg" value="${esc(s.agg || '')}" style="width:64px" placeholder="なし" title="勤務表の右側に、この名前の列で回数を数えます（例：K を「日勤」にすると日勤に数える）"></td>
       <td><select data-f="kind"><option value="work" ${s.kind === 'work' ? 'selected' : ''}>勤務</option><option value="off" ${s.kind === 'off' ? 'selected' : ''}>公休</option><option value="leave" ${s.kind === 'leave' ? 'selected' : ''}>その他休</option></select></td>
       <td style="text-align:center"><input type="checkbox" data-f="night" ${s.night ? 'checked' : ''}></td>
@@ -2814,6 +2899,7 @@ function renameCode(oldC, newC) {
 }
 const bindSetting =(id, key, fn) => $(id).onchange = () => { state.settings[key] = fn($(id)); save(); renderSettings(); };
 bindSetting('sWard', 'ward', e => e.value.trim() || wardName(state));
+bindSetting('sStamps', 'stamps', e => e.value.trim());
 $('sWard').addEventListener('change', () => renderWardSel());
 bindSetting('sMaxConsec', 'maxConsec', e => Math.max(1, Number(e.value) || 5));
 bindSetting('sMaxSingle', 'maxSingle', e => e.value === '' ? 1 : Math.max(0, Number(e.value) || 0));
@@ -2824,6 +2910,9 @@ bindSetting('sNightMax', 'nightMaxDefault', e => Math.max(0, Number(e.value) || 
 bindSetting('sSat', 'satHoliday', e => e.checked);
 bindSetting('sSubRow', 'subRow', e => e.checked);
 $('sSubRow').addEventListener('change', () => renderGrid());   // 氏名の2段結合を勤務表に反映
+bindSetting('sWishColor', 'wishColor', e => e.value);
+bindSetting('sWishFill', 'wishFill', e => e.checked);
+$('sWishColorReset').onclick = () => { state.settings.wishColor = WISH_COLOR_DEFAULT; save(); renderSettings(); };
 document.querySelectorAll('input[name=sSatColor]').forEach(r => r.onchange = () => { state.settings.satColor = r.value; save(); renderAll(); });
 document.querySelectorAll('input[name=sHolCap]').forEach(r => r.onchange = () => { state.settings.holCap = r.value === 'cap'; save(); renderAll(); });
 bindSetting('sAttempts', 'attempts', e => Math.min(5000, Math.max(50, Number(e.value) || 400)));
@@ -3001,6 +3090,8 @@ $('wardAdd2').onclick = addWard;
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 
 /* ---- Excel (.xlsx) 出力 ---- */
+var WISH_COLOR_DEFAULT = '#ffff00';   // 作成用Excelの希望セルの色（設定で変更可）
+function wishColor() { return /^#[0-9a-f]{6}$/i.test(state.settings.wishColor || '') ? state.settings.wishColor : '#ffff00'; }
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
 function makeZip(files) {
@@ -3071,12 +3162,13 @@ function exportXlsx(mode) {
   const merges = headMerges.slice();
   for (const g of viewGroups()) for (const p of gMembers(ctx, g)) {
     const job = p.job;
-    const sub = state.settings.subRow !== false, sp = !sub;   // 職員と職員の間の太線：下段ありなら下段の下、なしなら上段の下
+    const sub = state.settings.subRow !== false, sp = !sub, wf = state.settings.wishFill !== false;   // 職員と職員の間の太線：下段ありなら下段の下、なしなら上段の下。wf：希望の日に色をつけるか
     if (sub) { const rn = rows.length + 1; for (const col of 'ABCD') merges.push(`${col}${rn}:${col}${rn + 1}`); }
     const r = [cell(jobMark(job), sty({ bold: true, sep: sp })), cell(++no, sty({ sep: sp })), cell(p.name, sty({ left: true, sep: sp })), xNt(p, sp)], wp = mon.wish[p.id] || {};
     for (let d = 0; d < N; d++) {
       const c = mon.cells[p.id][d], s = shiftOf(c), w = make && wp[d];
-      r.push(cell(c, sty({ bold: true, fill: cellBg(c, colBg(ctx.days[d])), wish: !!w, sep: sp, color: w && c !== w.code ? 'D93636' : (shiftFg(c) || '').replace('#', '').toUpperCase() })));
+      // 希望：下段ありなら下段のセルを希望の色で塗る（記号は書かない）。下段なしなら上段のセルを希望の色で塗る（赤字は希望と違う勤務）
+      r.push(cell(c, sty({ bold: true, fill: w && wf && !sub ? wishColor() : cellBg(c, colBg(ctx.days[d])), sep: sp, color: w && c !== w.code ? 'D93636' : (shiftFg(c) || '').replace('#', '').toUpperCase() })));
     }
     const st = ev.stats[p.id], rest = isNightOnly(p) || st.empty ? 0 : st.target - st.off;
     r.push(cell(rest ? rest : '', sty({ sep: sp })));
@@ -3086,7 +3178,7 @@ function exportXlsx(mode) {
     rows.push(r);
     if (sub) {       // 記入用の下段
       const sr = [cell('', sty({ sep: true })), cell('', sty({ sep: true })), cell('', sty({ left: true, sep: true })), cell('', sty({ sep: true }))];
-      for (let d = 0; d < N; d++) sr.push(cell('', sty({ fill: colBg(ctx.days[d]), sep: true })));
+      for (let d = 0; d < N; d++) { const w = make && wf && wp[d]; sr.push(w ? cell('', sty({ fill: wishColor(), sep: true })) : cell('', sty({ fill: colBg(ctx.days[d]), sep: true }))); }
       for (let i = 0; i < extra.length; i++) sr.push(cell('', sty({ sep: true })));
       rows.push(sr);   // 下段は上段と同じ高さ（標準の行の高さ）
     }
@@ -3103,9 +3195,22 @@ function exportXlsx(mode) {
       rows.push(r);
     }
   }
+  // 押印欄：委員会の行の右（公残〜右端の列）。役職は委員会の見出しの行、押印は委員会の行。委員会がない月や列が足りないときは表の右下
+  const sl = stampList(), sk = sl.length ? Math.floor(extra.length / sl.length) : 0;
+  let stampDone = false;
   if (ctx.evts.length) {
     rows.push([]);
-    rows.push([cell('', sty({ fill: '#F3EFFA' })), cell('', sty({ fill: '#F3EFFA' })), cell('委員会・行事', sty({ bold: true, left: true, fill: '#F3EFFA', color: '5B3A99' })), cell('', sty({ fill: '#F3EFFA' }))]);
+    const eh = [cell('', sty({ fill: '#F3EFFA' })), cell('', sty({ fill: '#F3EFFA' })), cell('委員会・行事', sty({ bold: true, left: true, fill: '#F3EFFA', color: '5B3A99' })), cell('', sty({ fill: '#F3EFFA' }))];
+    if (sk >= 1) {
+      const rn = rows.length + 1, c00 = 4 + N;
+      sl.forEach((s, i) => {
+        const c0 = c00 + i * sk;
+        for (let j = 0; j < sk; j++) eh[c0 + j] = cell(j ? '' : s, sty({ size: 9 }));
+        if (sk > 1) merges.push(`${colName(c0)}${rn}:${colName(c0 + sk - 1)}${rn}`, `${colName(c0)}${rn + 1}:${colName(c0 + sk - 1)}${rn + 1}`);
+      });
+      stampDone = true;
+    }
+    rows.push(eh);
     const r = [cell('', sty({ fill: '#FBF9FE' })), cell('', sty({ fill: '#FBF9FE' })), cell('', sty({ fill: '#FBF9FE' })), cell('', sty({ fill: '#FBF9FE' }))];
     let maxLen = 2;
     for (let d = 0; d < N; d++) {
@@ -3113,16 +3218,34 @@ function exportXlsx(mode) {
       maxLen = Math.max(maxLen, t.length);
       r.push(cell(t, sty({ bold: true, size: 9, color: '5B3A99', fill: colBg(ctx.days[d]) || '#FBF9FE', vert: true })));
     }
-    r.push(cell(ctx.evts.map(x => evDetail(x.ev, x.days)).join('　／　'), sty({ border: false, left: true, size: 9, color: '5B6474' })));
-    r.ht = Math.min(400, maxLen * 11 + 10);
+    if (stampDone) for (let j = 0; j < sl.length * sk; j++) r.push(cell('', sty({})));   // 押印する欄（委員会の説明は出さない）
+    r.ht = Math.max(stampDone ? 40 : 0, Math.min(400, maxLen * 11 + 10));
     rows.push(r);
   }
   { const nurseH = ctx.staff.filter(p => p.job === '看護師' || p.job === '准看護師').reduce((a, p) => a + (ev.stats[p.id].hours || 0), 0);
     rows.push([]); rows.push([cell(`看護職員（看護師・准看護師）の月延べ勤務時間数：${nurseH.toFixed(1)} 時間`, sty({ border: false, left: true, size: 10 }))]); }
-  if (make) { rows.push([]); rows.push([cell('青い太枠＝本人の希望（赤字は希望と違う勤務）。人数の赤は必要人数の不足。このファイルは作成用です。スタッフへは「提出用」を配布してください。', sty({ border: false, left: true, size: 9, color: '5B6474' }))]); }
+  // 左下に勤務の時間帯、右下に押印欄（1つの欄＝日付3列分。役職の行と押印する行）
   const lastCol = 4 + N + extra.length - 1;
+  { const tt = shiftTimeText(), sl = stampDone ? [] : stampList();
+    if (tt || sl.length) {
+      rows.push([]);
+      // 同じ幅の列だけを使う：公残〜右端の列（列が足りないときは日付の列）
+      const k = sk >= 1 ? sk : 3, start = sk >= 1 ? 4 + N : Math.max(4, 4 + N - sl.length * k), r1 = [], r2 = [], rn = rows.length + 1;
+      if (tt) r2[2] = cell(tt, sty({ border: false, left: true, size: 9 }));
+      sl.forEach((s, i) => {
+        const c0 = start + i * k;
+        for (let j = 0; j < k; j++) { r1[c0 + j] = cell(j ? '' : s, sty({ size: 9 })); r2[c0 + j] = cell('', sty({})); }
+        merges.push(`${colName(c0)}${rn}:${colName(c0 + k - 1)}${rn}`, `${colName(c0)}${rn + 1}:${colName(c0 + k - 1)}${rn + 1}`);
+      });
+      r2.ht = sl.length ? 40 : undefined;
+      rows.push(r1, r2);
+    }
+  }
+  if (make) { rows.push([]); rows.push([cell(`${state.settings.subRow !== false ? '下段の色付きのセル' : '色付きのセル'}＝本人の希望（赤字は希望と違う勤務。色は設定タブで変更できます）。`, sty({ border: false, left: true, size: 9, color: '5B6474' }))]); rows.push([cell('人数の赤は必要人数の不足。このファイルは作成用です。スタッフへは「提出用」を配布してください。', sty({ border: false, left: true, size: 9, color: '5B6474' }))]); }
   const codeW = Math.max(4.2, 1.5 + 2.2 * Math.max(...shifts.map(s => s.code.length)));
-  const sheets = [{ name: `${ctx.y}年${ctx.m}月`, xml: sheetXml(rows, lastCol, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/><col min="${5 + N}" max="${5 + N}" width="4" customWidth="1"/><col min="${6 + N}" max="${6 + N}" width="7" customWidth="1"/><col min="${7 + N}" max="${lastCol + 1}" width="5" customWidth="1"/>`, merges) }];
+  const sheets = [{ name: `${ctx.y}年${ctx.m}月`, xml: sheetXml(rows, lastCol, `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="4" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="10" customWidth="1"/><col min="5" max="${4 + N}" width="${codeW}" customWidth="1"/>${sk >= 1
+    ? `<col min="${5 + N}" max="${lastCol + 1}" width="6" customWidth="1"/>`   // 押印欄を入れる列（公残〜右端）は同じ幅にして、押印欄の幅をそろえる
+    : `<col min="${5 + N}" max="${5 + N}" width="4" customWidth="1"/><col min="${6 + N}" max="${6 + N}" width="7" customWidth="1"/><col min="${7 + N}" max="${lastCol + 1}" width="5" customWidth="1"/>`}`, merges) }];
   // ---- シート2：希望休（作成用のみ） ----
   if (make) {
     const wr = [[cell(`${ctx.y}年${ctx.m}月 希望休一覧　${ward}${viewLabel()}【作成用・配布しないでください】`, sty({ bold: true, size: 14, border: false, left: true, color: 'B03030' }))]];
@@ -3341,7 +3464,7 @@ function ruleText(r) {
 function renderEvents() {
   state.events = state.events || [];
   const [y, m] = state.cur.split('-').map(Number);
-  let h = '<table class="t evtbl"><tr><th>有効</th><th>名称</th><th>日程（決まり）</th><th>時間</th><th>出席者</th><th>出席者の勤務</th><th>' + m + '月の日付</th><th></th></tr>';
+  let h = '<table class="t evtbl"><tr><th>有効</th><th>名称</th><th>日程（決まり）</th><th>日祝に当たったら</th><th>時間</th><th>出席者</th><th>出席者の勤務</th><th>' + m + '月の日付</th><th></th></tr>';
   state.events.forEach((e, i) => {
     const r = e.rule || { type: 'nth', n: 1, w: 1 }, mem = e.members || [];
     let rule = `<select data-f="type"><option value="nth" ${r.type === 'nth' ? 'selected' : ''}>毎月 第◯◯曜日</option><option value="weekly" ${r.type === 'weekly' ? 'selected' : ''}>毎週 ◯曜日</option><option value="day" ${r.type === 'day' ? 'selected' : ''}>毎月 ◯日</option><option value="once" ${r.type === 'once' ? 'selected' : ''}>この月だけ</option></select><div style="margin-top:4px">`;
@@ -3353,11 +3476,17 @@ function renderEvents() {
     const mode = dayModeOf(e), dIds = dayMembersOf(e);
     const groups = (mode === 'each' ? '<div class="muted" style="font-size:11px">左：出席　右：日勤に入れる</div>' : '') + JOBS.map(j => { const ps = state.staff.filter(p => p.job === j); return ps.length ? `<div class="g">${j}</div>` + ps.map(p => `<div class="mrow"><label><input type="checkbox" data-mem="${p.id}" ${mem.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>${mode === 'each' ? `<label class="dchk" title="この人をその日の日勤に入れる"><input type="checkbox" data-day="${p.id}" ${dIds.includes(p.id) ? 'checked' : ''} ${mem.includes(p.id) ? '' : 'disabled'}> 日勤</label>` : ''}</div>`).join('') : ''; }).join('');
     const names = mem.map(id => (state.staff.find(p => p.id === id) || {}).name).filter(Boolean);
-    const days = eventDays(e, y, m);
+    const days = eventDayInfo(e, y, m), hm = holMoveOf(e);
+    const fmtD = dt => (dt.getMonth() + 1) + '/' + dt.getDate() + '(' + WDN[dt.getDay()] + ')';
+    const holSel = r.type === 'once' ? '<span class="muted" style="font-size:11px">日付を直接<br>指定しているので<br>そのまま</span>'
+      : `<select data-f="holMove">${HOL_MOVES.map(([v, t]) => `<option value="${v}" ${hm === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+        + (hm === 'wday' ? `<div style="margin-top:4px"><select data-f="holW">${[1, 2, 3, 4, 5, 6].map(j => `<option value="${j}" ${Number(e.holW ?? 1) === j ? 'selected' : ''}>${WDN_FULL[j]}日</option>`).join('')}</select> にする</div>` : '')
+        + (hm !== 'keep' ? '<div class="muted" style="font-size:11px;margin-top:3px">移した先も日祝なら<br>さらにずらします</div>' : '');
     h += `<tr data-i="${i}">
       <td style="text-align:center"><input type="checkbox" data-f="active" ${e.active !== false ? 'checked' : ''}></td>
       <td><input data-f="name" value="${esc(e.name)}" style="width:180px"></td>
       <td>${rule}</td>
+      <td>${holSel}</td>
       <td><input data-f="time" value="${esc(e.time || '')}" placeholder="例: 14:00〜15:00" style="width:110px"></td>
       <td><details ${openEv === e.id ? 'open' : ''}><summary>${memSummary(e)}</summary><div class="mem">${groups}</div></details></td>
       <td><select data-f="dayMode">
@@ -3365,17 +3494,20 @@ function renderEvents() {
           <option value="none" ${mode === 'none' ? 'selected' : ''}>日勤に入れない</option>
           <option value="each" ${mode === 'each' ? 'selected' : ''}>人ごとに選ぶ</option>
         </select>${mode === 'each' ? `<div class="muted" style="font-size:11px;margin-top:3px">出席者の一覧で「日勤」に<br>チェックした人だけ入れる（${dIds.length}名）</div>` : ''}</td>
-      <td>${days.length ? days.map(d => m + '/' + d + '(' + WDN[new Date(y, m - 1, d).getDay()] + ')').join('、') : '<span class="muted">なし</span>'}</td>
+      <td>${days.length ? days.map(x => fmtD(new Date(y, m - 1, x.d)) + (x.from ? `<span style="color:#9a5b00;font-size:11px">（${fmtD(x.from)}が日祝のため）</span>` : '')).join('<br>') : '<span class="muted">なし</span>'}</td>
       <td><button class="b d" data-act="del">削除</button></td></tr>`;
   });
   $('eventTable').innerHTML = state.events.length ? h + '</table>' : '<p class="muted">まだ登録がありません。「＋ 委員会・行事を追加」から登録してください。</p>';
   $('eventMonthNote').textContent = `（右の「${m}月の日付」は、画面上で選んでいる ${y}年${m}月の場合です）`;
+  if ($('evCopyPanel').style.display !== 'none') renderEvCopy();   // 病棟の切替・追加・削除に合わせて引き継ぎの一覧を作り直す
   $('eventTable').querySelectorAll('tr[data-i]').forEach(tr => {
     const e = state.events[Number(tr.dataset.i)]; e.rule = e.rule || { type: 'nth', n: 1, w: 1 };
     const done = (rerender) => { save(); if (rerender) renderEvents(); renderGrid(); };
     tr.querySelectorAll('[data-f]').forEach(inp => inp.onchange = () => {
       const f = inp.dataset.f, r = e.rule;
       if (f === 'active') { e[f] = inp.checked; return done(false); }
+      if (f === 'holMove') { e.holMove = inp.value; if (inp.value === 'wday' && e.holW == null) e.holW = 1; return done(true); }
+      if (f === 'holW') { e.holW = Number(inp.value); return done(true); }
       if (f === 'dayMode') { e.dayMode = inp.value; delete e.needDay; if (inp.value === 'each' && !(e.dayIds || []).some(id => (e.members || []).includes(id))) e.dayIds = (e.members || []).slice(); if (inp.value === 'each') openEv = e.id; return done(true); }
       if (f === 'name' || f === 'short' || f === 'time') { e[f] = inp.value.trim(); if (f === 'name' && !e.name) e.name = '委員会'; return done(true); }
       if (f === 'type') { const t = inp.value; e.rule = t === 'nth' ? { type: t, n: 1, w: 1 } : t === 'weekly' ? { type: t, ws: [1] } : t === 'day' ? { type: t, d: 1 } : { type: t, ym: state.cur, days: [] }; return done(true); }
@@ -3404,6 +3536,34 @@ $('addEvent').onclick = () => {
   state.events = state.events || [];
   state.events.push({ id: uid(), name: '委員会' + (state.events.length + 1), short: '', rule: { type: 'nth', n: 2, w: 2 }, time: '', members: [], dayMode: 'all', dayIds: [], active: true });
   save(); renderEvents(); renderGrid();
+};
+/* 委員会・行事を他の病棟に引き継ぐ（出席者は病棟ごとに違うのでコピーしない。同じ名称があれば上書き、なければ追加） */
+function renderEvCopy() {
+  const evs = state.events || [], others = root.order.filter(id => id !== root.cur);
+  $('evCopyEvents').innerHTML = evs.length ? evs.map((e, i) => `<label style="display:block"><input type="checkbox" data-ci="${i}" checked> ${esc(e.name)}${e.active === false ? '<span class="muted">（無効）</span>' : ''}</label>`).join('') : '<span class="muted">まだ登録がありません</span>';
+  $('evCopyWards').innerHTML = others.length ? others.map(id => `<label style="display:block"><input type="checkbox" data-cw="${id}"> ${esc(wardName(root.wards[id]))}</label>`).join('') : '<span class="muted">他の病棟がありません（上の病棟の切替から追加できます）</span>';
+  $('evCopyRun').disabled = !evs.length || !others.length;
+}
+$('evCopyOpen').onclick = () => { const p = $('evCopyPanel'), open = p.style.display === 'none'; p.style.display = open ? '' : 'none'; if (open) renderEvCopy(); };
+$('evCopyClose').onclick = () => { $('evCopyPanel').style.display = 'none'; };
+$('evCopyRun').onclick = () => {
+  const evs = [...document.querySelectorAll('#evCopyEvents [data-ci]:checked')].map(c => state.events[Number(c.dataset.ci)]).filter(Boolean);
+  const ids = [...document.querySelectorAll('#evCopyWards [data-cw]:checked')].map(c => c.dataset.cw).filter(id => root.wards[id]);
+  if (!evs.length) { alert('引き継ぐ委員会・行事を選んでください'); return; }
+  if (!ids.length) { alert('引き継ぎ先の病棟を選んでください'); return; }
+  if (!confirm(`${evs.length}件の委員会・行事を、${ids.map(id => '「' + wardName(root.wards[id]) + '」').join('')}に引き継ぎます。\n同じ名称があるときは日程・時間などを上書きします（出席者はそのまま）。よろしいですか？`)) return;
+  let add = 0, upd = 0;
+  for (const id of ids) {
+    const w = root.wards[id]; w.events = w.events || [];
+    for (const e of evs) {
+      const src = JSON.parse(JSON.stringify(e)), hit = w.events.find(x => x.name === e.name);
+      if (hit) { hit.rule = src.rule; hit.time = src.time || ''; hit.short = src.short || ''; hit.dayMode = src.dayMode; delete hit.needDay; if (src.needDay !== undefined) hit.needDay = src.needDay; hit.active = src.active; hit.holMove = src.holMove; hit.holW = src.holW; upd++; }
+      else { w.events.push(Object.assign(src, { id: uid(), members: [], dayIds: [] })); add++; }
+    }
+  }
+  if (!save()) return;
+  toast(`引き継ぎました（追加 ${add}件・上書き ${upd}件）`);
+  $('evCopyPanel').style.display = 'none';
 };
 
 /* ---- 全体 ---- */
